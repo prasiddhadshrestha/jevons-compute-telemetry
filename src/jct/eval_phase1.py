@@ -85,11 +85,17 @@ class BlockResult:
 
 
 def extract_strict_answer(text: str) -> str | None:
-    """Extract final numeric string from strict `#### <answer>` schema."""
-    matches = _HASH_ANS_RE.findall(text)
-    if not matches:
-        return None
-    raw = _LATEX_FRAC_RE.sub(r"\1/\2", matches[-1].strip())
+    """Extract final numeric string from `#### <answer>` or fallback `\\boxed{...}`."""
+    clean = re.sub(r"</?numeric_answer>", "", text)
+    matches = _HASH_ANS_RE.findall(clean)
+    if matches:
+        raw = matches[-1].strip()
+    else:
+        boxed_top = _BOXED_RE.findall(clean)
+        if not boxed_top:
+            return None
+        raw = boxed_top[-1].strip()
+    raw = _LATEX_FRAC_RE.sub(r"\1/\2", raw)
     boxed = _BOXED_RE.search(raw)
     if boxed:
         raw = boxed.group(1).strip()
