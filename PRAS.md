@@ -1,5 +1,14 @@
 # PRAS.md: Code Ownership & Failure Modes (`jevons-compute-telemetry`)
 
+## Ownership Status Map (`v0.1.0` Pilot Verified)
+
+| Module | Status | What I Know / Verified | Link |
+| :--- | :--- | :--- | :--- |
+| `src/jct/telemetry.py` | `UNDERSTOOD` | Verified trapezoidal `Watts x dt` integrator, `evaluate_stability` cooldown bouncer (`<= 0.1 C/s`, `<= 5%` idle spread), and why ignoring idle power (`~27-34 W`) hides `+28.9%` batch=1 `NF4` latency (`-6.6%` wall-plug vs. `-46.4%` compute). | [telemetry.py](src/jct/telemetry.py) |
+| `src/jct/econ.py` | `UNDERSTOOD` | Verified break-even multiplier `m* = 1 / r_e` and critical elasticity `eps*`: wall-plug savings (`-6.6%`) vanish at just `+7.1%` extra usage (`1.07x`), whereas pure compute savings (`-46.4%`) survive up to `+86.5%` (`1.8646x`). | [econ.py](src/jct/econ.py) |
+| `src/jct/eval_phase1.py` | `D1/D2` | `GSM8K` + `MATH` `\boxed{}` verifier, failure taxonomy, and `B_req = 5` power/sizing plumbing (`10/10` pytest). | [eval_phase1.py](src/jct/eval_phase1.py) |
+| `src/jct/roofline.py` | `D1/D2` | Batch=1 memory-bandwidth decoder ceiling calculator across `DDR5`, `L4`, `RTX 4090`, `A100`, `H100`. | [roofline.py](src/jct/roofline.py) |
+
 ## 1. Core Thesis & Boundary
 `jevons-compute-telemetry` does **not** force synthetic retry loops in software and call that Jevons Paradox. Instead:
 1. **Layer A (Hardware)** measures `r_e = E_success(4-bit) / E_success(BF16)` under controlled GPU power telemetry.
