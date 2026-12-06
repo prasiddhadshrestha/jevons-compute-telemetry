@@ -12,10 +12,15 @@ from jct import (
     PowerSample,
     classify_task_outcome,
     compare_27b_tiers,
+    compute_breakeven_multiplier,
+    compute_critical_elasticity,
     compute_incremental_joules,
     estimate_decode_roofline_tps,
+    evaluate_rebound_point,
     evaluate_stability,
+    generate_rebound_surface,
     integrate_joules,
+    summarize_phase1_economics,
     summarize_pilot_blocks,
     verify_numeric_answer,
 )
@@ -133,3 +138,29 @@ def test_27b_roofline_monotonic_across_tiers() -> None:
 def test_roofline_rejects_nonpositive() -> None:
     with pytest.raises(ValueError):
         estimate_decode_roofline_tps(0.0, 4.0, 300.0)
+
+
+def test_econ_breakeven_and_critical_elasticity() -> None:
+    assert compute_breakeven_multiplier(0.5363) == pytest.approx(1.8646, rel=1e-4)
+    assert compute_critical_elasticity(0.5363, 1.0) is None
+    assert compute_critical_elasticity(0.5363, 0.5) == pytest.approx(0.8989, rel=1e-3)
+
+
+def test_econ_rebound_regimes_and_surface() -> None:
+    low_eps = evaluate_rebound_point(r_e=0.5363, price_ratio=0.5, elasticity=0.4)
+    assert low_eps.regime == "savings_survive"
+    assert low_eps.aggregate_energy_ratio < 1.0
+
+    high_eps = evaluate_rebound_point(r_e=0.5363, price_ratio=0.5, elasticity=1.3)
+    assert high_eps.regime == "jevons_rebound"
+    assert high_eps.aggregate_energy_ratio > 1.0
+
+    surface = generate_rebound_surface(0.5363, [0.5, 0.25], [0.5, 1.0, 1.5])
+    assert len(surface) == 6
+
+
+def test_summarize_phase1_economics_from_pilot() -> None:
+    econ = summarize_phase1_economics({"engineering_energy_ratio_r_e": 0.5363})
+    assert econ["r_e_incremental"] == 0.5363
+    assert econ["break_even_multiplier_m_star"] == pytest.approx(1.8646, rel=1e-4)
+    assert len(econ["thresholds"]) == 4
