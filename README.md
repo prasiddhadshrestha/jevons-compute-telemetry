@@ -2,6 +2,8 @@
 
 Hardware-level telemetry and economic sensitivity benchmark for **Jevons Paradox** in quantized LLM inference.
 
+**Case Study:** [Why -42.8% GPU Compute Savings Shrank to -5.7% at the Wall](https://prasi.dev/notes/jevons-wall-plug-gap) ([`prasi.dev/projects#jct`](https://prasi.dev/projects#jct))
+
 ## The Intuition (30 Seconds)
 Quantizing an LLM from `BF16` to `NF4 4-bit` cuts incremental energy per correct answer (`E_success`), even when dequantization slows wall-clock latency down.
 
