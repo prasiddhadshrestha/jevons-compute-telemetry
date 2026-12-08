@@ -2,6 +2,10 @@
 
 Hardware-level telemetry and economic sensitivity benchmark for **Jevons Paradox** in quantized LLM inference.
 
+[![CI](https://github.com/prasiddhadshrestha/jevons-compute-telemetry/actions/workflows/ci.yml/badge.svg)](https://github.com/prasiddhadshrestha/jevons-compute-telemetry/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB)](#)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 **Case Study:** [Why -42.8% GPU Compute Savings Shrank to -5.7% at the Wall](https://prasi.dev/notes/jevons-wall-plug-gap) ([`prasi.dev/projects#jct`](https://prasi.dev/projects#jct))
 
 ## The Intuition (30 Seconds)
