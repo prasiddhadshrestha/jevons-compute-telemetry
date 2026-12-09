@@ -11,7 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v4
-      - run: uv sync --extra dev
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --dev
       - run: uv run ruff check src tests
-      - run: uv run pytest -v
+      - run: uv run ruff format --check src tests
+      - run: uv run mypy src
+      - run: uv run pytest -v --cov=src --cov-fail-under=70
+      - run: uv build

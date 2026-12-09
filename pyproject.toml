@@ -17,8 +17,26 @@ gpu = [
 ]
 dev = [
     "pytest>=8.0.0",
+    "pytest-cov>=6.0.0",
     "ruff>=0.6.0",
+    "mypy>=1.13.0",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=6.0.0",
+    "ruff>=0.6.0",
+    "mypy>=1.13.0",
+]
+
+[tool.mypy]
+python_version = "3.11"
+warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+module = ["pynvml"]
+ignore_missing_imports = true
 
 [tool.setuptools.packages.find]
 where = ["src"]

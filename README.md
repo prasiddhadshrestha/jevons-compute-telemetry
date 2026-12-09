@@ -37,6 +37,13 @@ Measured across `10` counterbalanced blocks (`5` `AB / BA / AB / BA / AB` pairs,
   - `75%` price drop (`p1/p0 = 0.25`): `eps* = 0.4023`
 
 ## Architecture
+```mermaid
+flowchart LR
+    A["L4 GPU Telemetry (pynvml)"] --> B["telemetry.py: Thermal Gate & Joules"]
+    B --> C["eval_phase1.py: GSM8K/MATH Verifier"]
+    C --> D["econ.py: Break-Even m* & eps* Surface"]
+    D --> E["roofline.py: Batch=1 Bandwidth Ceiling"]
+```
 - `src/jct/telemetry.py`: Trapezoidal `Watts x dt` integrator (`integrate_joules`), `compute_incremental_joules`, thermal/idle stability gate (`evaluate_stability`), and background `GpuPowerMonitor` (`pynvml`).
 - `src/jct/eval_phase1.py`: Stratified `GSM8K` + `MATH` `\boxed{}` verifier (`verify_numeric_answer`), failure taxonomy (`classify_task_outcome`), and `summarize_pilot_blocks()` power/sizing aggregator.
 - `src/jct/econ.py`: Layer B analytical rebound surface (`compute_breakeven_multiplier`, `compute_critical_elasticity`, `evaluate_rebound_point`, `summarize_phase1_economics`).

@@ -165,9 +165,7 @@ class GpuPowerMonitor:
             watts = pynvml.nvmlDeviceGetPowerUsage(handle) / 1000.0
             util = float(pynvml.nvmlDeviceGetUtilizationRates(handle).gpu)
             mem_mb = pynvml.nvmlDeviceGetMemoryInfo(handle).used / (1024 * 1024)
-            temp_c = float(
-                pynvml.nvmlDeviceGetTemperature(handle, pynvml.NVML_TEMPERATURE_GPU)
-            )
+            temp_c = float(pynvml.nvmlDeviceGetTemperature(handle, pynvml.NVML_TEMPERATURE_GPU))
             sm_clk = float(pynvml.nvmlDeviceGetClockInfo(handle, pynvml.NVML_CLOCK_SM))
             mem_clk = float(pynvml.nvmlDeviceGetClockInfo(handle, pynvml.NVML_CLOCK_MEM))
             pstate = int(pynvml.nvmlDeviceGetPerformanceState(handle))

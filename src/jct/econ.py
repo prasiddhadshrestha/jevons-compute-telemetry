@@ -103,7 +103,12 @@ def summarize_phase1_economics(
     price_ratios: list[float] | None = None,
 ) -> dict[str, object]:
     """Compute Layer B thresholds from a summarize_pilot_blocks() dictionary."""
-    r_e_inc = float(pilot_summary["engineering_energy_ratio_r_e"])
+    raw_re = pilot_summary["engineering_energy_ratio_r_e"]
+    if not isinstance(raw_re, (int, float, str)):
+        raise TypeError(
+            f"Expected numeric engineering_energy_ratio_r_e, got {type(raw_re).__name__}"
+        )
+    r_e_inc = float(raw_re)
     ratios = price_ratios or [0.75, 0.50, 0.40, 0.25]
 
     thresholds = [

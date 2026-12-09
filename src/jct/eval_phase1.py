@@ -233,9 +233,7 @@ def summarize_pilot_blocks(
         delta_target = mde_rel * float(e0)
         # Normal approximation (z_alpha/2=1.96, z_beta=0.8416) + 1 df conservative margin
         z_sum = 1.96 + 0.8416
-        provisional_b_req = max(
-            3, math.ceil((z_sum * paired_sd / delta_target) ** 2) + 1
-        )
+        provisional_b_req = max(3, math.ceil((z_sum * paired_sd / delta_target) ** 2) + 1)
 
     return {
         baseline_config: base_summary,
