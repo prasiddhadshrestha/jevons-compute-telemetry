@@ -1,5 +1,14 @@
 """jevons-compute-telemetry: hardware-level Jevons Paradox benchmark."""
 
+from jct.batch_sweep import (
+    BatchBlockRecord,
+    BatchConditionSummary,
+    BatchPairComparison,
+    compute_padding_waste_ratio,
+    generate_counterbalanced_schedule,
+    load_batch_sweep_manifest,
+    summarize_batch_sweep,
+)
 from jct.econ import (
     ReboundPoint,
     ReboundThresholdSummary,
@@ -17,7 +26,15 @@ from jct.eval_phase1 import (
     summarize_pilot_blocks,
     verify_numeric_answer,
 )
-from jct.roofline import compare_27b_tiers, estimate_decode_roofline_tps
+from jct.roofline import (
+    HARDWARE_TIERS,
+    HardwareProfile,
+    RooflinePoint,
+    compare_27b_tiers,
+    estimate_batched_decode_roofline,
+    estimate_decode_roofline_tps,
+    sweep_decode_roofline,
+)
 from jct.telemetry import (
     EnergySummary,
     GpuPowerMonitor,
@@ -29,12 +46,18 @@ from jct.telemetry import (
 )
 
 __all__ = [
+    "BatchBlockRecord",
+    "BatchConditionSummary",
+    "BatchPairComparison",
     "BlockResult",
     "EnergySummary",
     "GpuPowerMonitor",
+    "HARDWARE_TIERS",
+    "HardwareProfile",
     "PowerSample",
     "ReboundPoint",
     "ReboundThresholdSummary",
+    "RooflinePoint",
     "StabilityCheck",
     "TaskTrace",
     "classify_task_outcome",
@@ -42,13 +65,19 @@ __all__ = [
     "compute_breakeven_multiplier",
     "compute_critical_elasticity",
     "compute_incremental_joules",
+    "compute_padding_waste_ratio",
+    "estimate_batched_decode_roofline",
     "estimate_decode_roofline_tps",
     "evaluate_rebound_point",
     "evaluate_stability",
     "extract_strict_answer",
+    "generate_counterbalanced_schedule",
     "generate_rebound_surface",
     "integrate_joules",
+    "load_batch_sweep_manifest",
+    "summarize_batch_sweep",
     "summarize_phase1_economics",
     "summarize_pilot_blocks",
+    "sweep_decode_roofline",
     "verify_numeric_answer",
 ]

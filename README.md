@@ -1,12 +1,34 @@
 # jevons-compute-telemetry (`jct`)
 
-Hardware-level telemetry and economic sensitivity benchmark for **Jevons Paradox** in quantized LLM inference.
+> **Does shrinking an AI model to 4-bit actually save electricity at the wall plug, or do dequantization slowdowns, batching dynamics, and induced demand erase the savings?**
+> We measure real NVIDIA `L4` GPU Joules per verified correct math answer (`GSM8K-40 + MATH-20`) across `BF16` vs. `NF4 4-bit` and batch sizes `B = 1..16`, then solve the exact Jevons break-even demand multiplier (`m*`).
 
 [![CI](https://github.com/prasiddhadshrestha/jevons-compute-telemetry/actions/workflows/ci.yml/badge.svg)](https://github.com/prasiddhadshrestha/jevons-compute-telemetry/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB)](#)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **Case Study:** [Why -42.8% GPU Compute Savings Shrank to -5.7% at the Wall](https://prasi.dev/notes/jevons-wall-plug-gap) ([`prasi.dev/projects#jct`](https://prasi.dev/projects#jct))
+
+## Visual Summary (`v0.2.0` Batch-Size Crossover Sweep on NVIDIA `L4`)
+
+![Batch Size vs Energy per Correct Answer and Throughput](docs/assets/batch_crossover_energy_throughput.png)
+
+![Jevons Break-Even Multiplier m* and Wall-Plug Gap Across Batch Sizes](docs/assets/jevons_rebound_surface.png)
+
+## `v0.2.0` Key Discovery: Batching `BF16` Beats 4-Bit `NF4` by `9.1x` at the Wall Plug
+Measured on NVIDIA `L4` (`24 GB`, `10/10` thermally stable counterbalanced `AB / BA` blocks, `Qwen3-4B`, `GSM8K-40`, `n=32` at `B=16`) in `reports/v020_batch_sweep/`:
+
+| Batch (`B`) | `BF16` `tok/s` | `NF4` `tok/s` | Speedup (`NF4/BF16`) | `BF16` Gross `E_success` | `NF4` Gross `E_success` | `r_e` (Inc / Gross) | `m*` (Inc / Gross) | Wall-Plug Gap | `NF4` Pad Waste | Regime |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `1` (`n=40`) | `15.17` | `12.25` | `0.807x` | `1,272.5 J` | `1,215.4 J` | `0.491` / `0.955` | `2.04x` / `1.05x` | `+46.5 pp` | `0.0%` | `slower_but_greener` |
+| `2` (`n=40`) | `22.89` | `19.04` | `0.832x` | `816.9 J` | `853.3 J` | `0.748` / `1.045` | `1.34x` / `0.96x` | `+29.7 pp` | `17.6%` | `slower_and_hungrier` |
+| `4` (`n=40`) | `40.46` | `31.25` | `0.772x` | `462.0 J` | `592.5 J` | `1.000` / `1.282` | `1.00x` / `0.78x` | `+28.2 pp` | `31.9%` | `slower_and_hungrier` |
+| `8` (`n=40`) | `76.74` | `59.99` | `0.782x` | `242.9 J` | `274.8 J` | `0.904` / `1.131` | `1.11x` / `0.88x` | `+22.7 pp` | `34.7%` | `slower_and_hungrier` |
+| `16` (`n=32`) | `149.21` | `79.38` | `0.532x` | **`133.3 J`** | `274.9 J` | `1.841` / `2.062` | `0.54x` / `0.49x` | `+22.1 pp` | `56.6%` | `slower_and_hungrier` |
+
+- **No `NF4` crossover (`B = 1..16`):** On-the-fly `bitsandbytes` dequantization keeps `NF4` slower at every batch size (`0.53x-0.83x`) and flips `NF4` to **more energy-hungry than `BF16` at the wall plug for every `B >= 2`** (`m*_gross < 1.0`).
+- **Batching `BF16` is the real lever:** Scaling `BF16` from `B=1 -> 16` cuts gross wall-plug `E_success` by **`-89.5%`** (`1,272.5 -> 133.3 J`, `9.5x` greener) and boosts throughput **`9.8x`** (`15.2 -> 149.2 tok/s`) with `90.6%` accuracy (`29/32`).
+- **Static-batching straggler amplification (`B=16`):** One `NF4` truncation (`max_new_tokens=768`) held 15 other prompts hostage, driving `NF4` padding waste to **`56.6%`** (vs `33.0%` `BF16`) and pushing `NF4` peak VRAM (`13.1 GB`) above `BF16` (`11.3 GB`).
 
 ## The Intuition (30 Seconds)
 Quantizing an LLM from `BF16` to `NF4 4-bit` cuts incremental energy per correct answer (`E_success`), even when dequantization slows wall-clock latency down.

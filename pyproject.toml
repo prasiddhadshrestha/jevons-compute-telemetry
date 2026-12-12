@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jevons-compute-telemetry"
-version = "0.1.0"
+version = "0.2.0"
 description = "Hardware-level Jevons Paradox benchmark: GPU Joules/task across quantization, agent verification loops, and memory-bandwidth ceilings."
 readme = "README.md"
 requires-python = ">=3.11"
