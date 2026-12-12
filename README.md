@@ -1,6 +1,6 @@
 # jevons-compute-telemetry (`jct`)
 
-> **Does shrinking an AI model to 4-bit actually save electricity at the wall plug, or do dequantization slowdowns, batching dynamics, and induced demand erase the savings?**
+> **Shrinking an AI model to 4-bit looked 43% greener on paper, yet on an NVIDIA L4, simply batching full precision cut wall-plug energy by 90% and beat 4-bit at every batch size above 1.**
 > We measure real NVIDIA `L4` GPU Joules per verified correct math answer (`GSM8K-40 + MATH-20`) across `BF16` vs. `NF4 4-bit` and batch sizes `B = 1..16`, then solve the exact Jevons break-even demand multiplier (`m*`).
 
 [![CI](https://github.com/prasiddhadshrestha/jevons-compute-telemetry/actions/workflows/ci.yml/badge.svg)](https://github.com/prasiddhadshrestha/jevons-compute-telemetry/actions/workflows/ci.yml)
@@ -63,16 +63,18 @@ Measured across `10` counterbalanced blocks (`5` `AB / BA / AB / BA / AB` pairs,
 flowchart LR
     A["L4 GPU Telemetry (pynvml)"] --> B["telemetry.py: Thermal Gate & Joules"]
     B --> C["eval_phase1.py: GSM8K/MATH Verifier"]
-    C --> D["econ.py: Break-Even m* & eps* Surface"]
-    D --> E["roofline.py: Batch=1 Bandwidth Ceiling"]
+    C --> D["batch_sweep.py: B=1..16 Crossover & Padding Waste"]
+    D --> E["econ.py & roofline.py: m*, eps* & 2-Regime Ceiling"]
 ```
 - `src/jct/telemetry.py`: Trapezoidal `Watts x dt` integrator (`integrate_joules`), `compute_incremental_joules`, thermal/idle stability gate (`evaluate_stability`), and background `GpuPowerMonitor` (`pynvml`).
 - `src/jct/eval_phase1.py`: Stratified `GSM8K` + `MATH` `\boxed{}` verifier (`verify_numeric_answer`), failure taxonomy (`classify_task_outcome`), and `summarize_pilot_blocks()` power/sizing aggregator.
+- `src/jct/batch_sweep.py`: `v0.2.0` counterbalanced `B=1..16` aggregator (`BatchBlockRecord`, `padding_waste_ratio`, `wall_plug_gap_pp`, `summarize_batch_sweep`).
 - `src/jct/econ.py`: Layer B analytical rebound surface (`compute_breakeven_multiplier`, `compute_critical_elasticity`, `evaluate_rebound_point`, `summarize_phase1_economics`).
-- `src/jct/roofline.py`: First-principles batch=1 memory-bandwidth decoder ceiling across `DDR5`, `L4`, `RTX 4090`, `A100`, and `H100` (`compare_27b_tiers`).
-- `notebooks/jct_phase0_phase1_l4.ipynb` & `notebooks/jct_phase01_pairs4_5_l4.ipynb`: Reproducible Colab `L4` runners (`max_new_tokens=768`, counterbalanced schedule).
+- `src/jct/roofline.py`: First-principles 2-regime (`memory_bound` vs `compute_bound`, dense `121.0` TFLOPS L4) decode ceiling across `DDR5`, `L4`, `RTX 4090`, `A100`, and `H100`.
+- `notebooks/jct_v020_batch_sweep_l4.ipynb` (+ Phase 1 `jct_phase0_phase1_l4.ipynb`, `jct_phase01_pairs4_5_l4.ipynb`): Reproducible Colab `L4` runners (`max_new_tokens=768`, counterbalanced schedule).
+- `scripts/generate_v020_plots.py`: Generates both `docs/assets/` PNGs directly from `reports/v020_batch_sweep/batch_sweep_summary.json`.
 
 ## Quickstart (Local CPU Tests)
 ```bash
-PYTHONPATH=src python -m pytest -v
+PYTHONPATH=src python -m pytest -v  # 17 passed
 ```
