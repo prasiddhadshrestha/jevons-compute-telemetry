@@ -16,6 +16,12 @@
 ![Jevons Break-Even Multiplier m* and Wall-Plug Gap Across Batch Sizes](docs/assets/jevons_rebound_surface.png)
 
 ## `v0.2.0` Key Discovery: Batching `BF16` Beats 4-Bit `NF4` by `9.1x` at the Wall Plug
+
+### What Actually Surprised Me (30 Seconds)
+1. **4-bit burned MORE wall-plug power than full precision at `B >= 2`:** At `B=1`, 4-bit saved a tiny `4.5%-5.7%` at the outlet. We expected batching to widen that lead. Instead, once `BF16` shared its heavy weight-loading cost across `2+` prompts, `NF4`'s on-the-fly unpacking lag kept the GPU awake longer burning idle watts, making 4-bit **slower AND hungrier** at every batch size `B = 2..16`.
+2. **Simply batching `BF16` cut wall-plug energy by `89.5%`:** Scaling native `BF16` from `B=1 -> 16` dropped gross energy per correct answer from `1,272.5 J` to `133.3 J` (`9.5x` greener) and boosted speed `9.8x`, beating 4-bit at `B=1` by `9.1x` without quantizing a single weight.
+3. **4-bit actually used MORE VRAM than `BF16` at `B=16` (`13.1 GB` vs `11.3 GB`):** One slow `NF4` answer hit the `768`-token limit and held `15` finished prompts hostage in static batching (`56.6%` dead waiting slots), keeping memory and dequantization buffers pinned longer.
+
 Measured on NVIDIA `L4` (`24 GB`, `10/10` thermally stable counterbalanced `AB / BA` blocks, `Qwen3-4B`, `GSM8K-40`, `n=32` at `B=16`) in `reports/v020_batch_sweep/`:
 
 | Batch (`B`) | `BF16` `tok/s` | `NF4` `tok/s` | Speedup (`NF4/BF16`) | `BF16` Gross `E_success` | `NF4` Gross `E_success` | `r_e` (Inc / Gross) | `m*` (Inc / Gross) | Wall-Plug Gap | `NF4` Pad Waste | Regime |
