@@ -139,6 +139,8 @@ def compute_padding_waste_ratio(
         if any(length < 0 for length in batch_lens):
             raise ValueError("Generated token lengths must be non-negative.")
         actual += sum(batch_lens)
+        # WHY: Static batching locks every lane to max(lengths), so short answers burn padded
+        # idle cycles waiting for stragglers.
         slots += len(batch_lens) * max(batch_lens)
     if slots <= 0:
         return 0, 0, 0.0
@@ -224,6 +226,7 @@ def _classify_regime(
     if speedup is None or r_e_gross is None:
         return "incomplete"
     faster = speedup > 1.0
+    # WHY: Judge environmental savings by wall-plug gross Joules, not incremental Joules alone.
     greener = r_e_gross < 1.0
     if faster and greener:
         return "faster_and_greener"

@@ -38,6 +38,7 @@ class RooflinePoint:
 HARDWARE_TIERS: tuple[HardwareProfile, ...] = (
     HardwareProfile("Socketed DDR5 (Modular PC/Edge)", 90.0, "Walk down the hallway", 2.0),
     HardwareProfile("Apple M3 Air Unified", 100.0, "Fanless laptop unified pool", 7.1),
+    # WHY: Dense BF16/FP16 datasheet peaks; isolates NF4 unpacking and padding overhead.
     HardwareProfile("NVIDIA L4 (24 GB GDDR6)", 300.0, "Colab L4 cloud tier", 121.0),
     HardwareProfile("NVIDIA RTX 4090 (24 GB GDDR6X)", 1008.0, "Consumer flagship", 165.2),
     HardwareProfile("NVIDIA A100 SXM (80 GB HBM2e)", 2039.0, "Data-center HBM", 312.0),
@@ -50,6 +51,7 @@ def estimate_decode_roofline_tps(
     bits_per_weight: float,
     bandwidth_gb_s: float,
     *,
+    # WHY: 0.70 captures realistic sustained HBM/GDDR6 utilization vs raw datasheet burst bandwidth.
     efficiency: float = 0.70,
 ) -> float:
     """Upper-bound batch=1 decode tokens/sec assuming memory-bandwidth bound weights."""
