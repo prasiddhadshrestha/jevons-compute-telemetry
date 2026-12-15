@@ -141,7 +141,7 @@ def test_summarize_batch_sweep_detects_crossover_and_wall_plug_gap() -> None:
             total_padded_slot_tokens=3500,
             peak_mem_mb=3800.0,
         ),
-        # B=4: NF4 flips faster (116.7 vs 100 tok/s) AND greener with narrower wall-plug gap
+        # B=4: NF4 flips faster (116.7 vs 100 tok/s) AND greener with narrower idle gap
         BatchBlockRecord(
             block_id="b4_p1_nf4",
             batch_size=4,

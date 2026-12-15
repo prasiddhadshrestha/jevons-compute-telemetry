@@ -99,7 +99,7 @@ def plot_batch_crossover(summary: dict) -> Path:
         )
 
     ax1.annotate(
-        "BF16 B=1->16:\n-89.5% gross J/correct\n(9.5x greener)",
+        "BF16 B=1->16:\n-89.5% gross J/correct\n(9.5x less GPU energy)",
         xy=(4, bf_gross[-1]),
         xytext=(2.35, 920),
         fontsize=8.3,
@@ -115,7 +115,7 @@ def plot_batch_crossover(summary: dict) -> Path:
     ax1.set_ylabel("Energy per Correct Answer, E_success (Joules)", fontsize=9.8, fontweight="bold")
     ax1.set_title(
         "A. Energy per Correct Answer (NVIDIA L4, Qwen3-4B)\n"
-        "Batching BF16 beats 4-bit NF4 at every B >= 2",
+        "Batching BF16 beats 4-bit NF4 at every B >= 2 in this sweep",
         fontsize=10.5,
         fontweight="bold",
         pad=10,
@@ -235,7 +235,7 @@ def plot_jevons_rebound_surface(summary: dict) -> Path:
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
 
-    # Panel B: Wall-Plug Gap Shrinkage vs Static-Batching Straggler Waste
+    # Panel B: Idle Gap Shrinkage vs Static-Batching Straggler Waste
     width = 0.28
     b1 = ax2.bar(
         x - width,

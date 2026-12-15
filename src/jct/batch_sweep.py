@@ -2,7 +2,7 @@
 
 Measures how static batching (B = 1, 2, 4, 8, ...) shifts:
 - throughput (tok/s) and static-batching straggler padding waste,
-- incremental vs gross energy per correct answer (E_success) and the wall-plug gap,
+- incremental vs gross energy per correct answer (E_success) and the idle gap,
 - Layer B Jevons break-even demand multiplier (m*) and critical elasticity (eps*).
 """
 
