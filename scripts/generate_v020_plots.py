@@ -39,8 +39,22 @@ def plot_batch_crossover(summary: dict) -> Path:
     fig.patch.set_facecolor("#ffffff")
 
     # Panel A: E_success (Gross & Incremental)
-    ax1.plot(x, bf_gross, marker="o", lw=2.3, color="#1d4ed8", label="BF16 Gross (Wall-Plug)")
-    ax1.plot(x, nf_gross, marker="s", lw=2.3, color="#dc2626", label="NF4 4-bit Gross (Wall-Plug)")
+    ax1.plot(
+        x,
+        bf_gross,
+        marker="o",
+        lw=2.3,
+        color="#1d4ed8",
+        label="BF16 Gross GPU (Idle-Inclusive)",
+    )
+    ax1.plot(
+        x,
+        nf_gross,
+        marker="s",
+        lw=2.3,
+        color="#dc2626",
+        label="NF4 4-bit Gross GPU (Idle-Inclusive)",
+    )
     ax1.plot(
         x,
         bf_inc,
@@ -182,13 +196,13 @@ def plot_jevons_rebound_surface(summary: dict) -> Path:
     ax1.axhline(1.0, color="#b91c1c", linestyle="--", linewidth=1.4)
 
     ax1.plot(x, m_inc, marker="o", lw=2.3, color="#0f766e", label="m* Incremental (Compute Only)")
-    ax1.plot(x, m_gross, marker="s", lw=2.3, color="#dc2626", label="m* Gross (Wall-Plug)")
+    ax1.plot(x, m_gross, marker="s", lw=2.3, color="#dc2626", label="m* Gross GPU (Idle-Inclusive)")
 
     for xi, mi, mg in zip(x, m_inc, m_gross, strict=True):
         ax1.text(
             xi,
             mi + 0.06,
-            f"{mi:.2f}x",
+            f"{mi + 1e-9:.2f}x",
             ha="center",
             fontsize=8.5,
             color="#115e59",
@@ -196,7 +210,13 @@ def plot_jevons_rebound_surface(summary: dict) -> Path:
         )
         y_g = mg - 0.12 if abs(mi - mg) > 0.15 else mg - 0.14
         ax1.text(
-            xi, y_g, f"{mg:.2f}x", ha="center", fontsize=8.5, color="#991b1b", fontweight="bold"
+            xi,
+            y_g,
+            f"{mg + 1e-9:.2f}x",
+            ha="center",
+            fontsize=8.5,
+            color="#991b1b",
+            fontweight="bold",
         )
 
     ax1.set_xticks(x)
@@ -205,7 +225,7 @@ def plot_jevons_rebound_surface(summary: dict) -> Path:
     ax1.set_ylabel("Break-Even Demand Multiplier, m* = 1 / r_e", fontsize=9.8, fontweight="bold")
     ax1.set_title(
         "A. Jevons Break-Even Headroom (m*) Across Batch Sizes\n"
-        "Wall-plug savings vanish completely at B >= 2",
+        "Gross GPU savings vanish at B >= 2 in this sweep",
         fontsize=10.5,
         fontweight="bold",
         pad=10,
@@ -224,7 +244,7 @@ def plot_jevons_rebound_surface(summary: dict) -> Path:
         color="#2563eb",
         edgecolor="#0f172a",
         linewidth=0.7,
-        label="Wall-Plug Gap (r_e_gross - r_e_inc, pp)",
+        label="Idle Gap (r_e_gross - r_e_inc, pp)",
     )
     b2 = ax2.bar(
         x,

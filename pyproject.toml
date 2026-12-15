@@ -8,12 +8,17 @@ version = "0.2.0"
 description = "Hardware-level Jevons Paradox benchmark: GPU Joules/task across quantization, agent verification loops, and memory-bandwidth ceilings."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = []
 
 [project.optional-dependencies]
 gpu = [
     "nvidia-ml-py>=12.560.30",
+]
+plots = [
+    "matplotlib>=3.8.0",
+    "numpy>=1.26.0",
 ]
 dev = [
     "pytest>=8.0.0",
@@ -44,6 +49,7 @@ where = ["src"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+extend-exclude = ["notebooks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]

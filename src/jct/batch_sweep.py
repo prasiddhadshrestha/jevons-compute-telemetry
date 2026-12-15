@@ -226,7 +226,7 @@ def _classify_regime(
     if speedup is None or r_e_gross is None:
         return "incomplete"
     faster = speedup > 1.0
-    # WHY: Judge environmental savings by wall-plug gross Joules, not incremental Joules alone.
+    # WHY: Judge savings by gross GPU-board Joules (idle-inclusive), not incremental Joules alone.
     greener = r_e_gross < 1.0
     if faster and greener:
         return "faster_and_greener"
