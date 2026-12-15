@@ -1,7 +1,7 @@
 # jevons-compute-telemetry (`jct`)
 
-> **Shrinking an AI model to 4-bit looked 43% greener on compute-only energy, yet on an NVIDIA L4, simply batching full precision cut gross GPU energy by 89.5% and beat 4-bit at every batch size above 1 in our single-pass sweep.**
-> Phase 1 measures real NVIDIA `L4` GPU Joules per verified correct math answer (`GSM8K-40 + MATH-20`, `60` unique items x `5` pairs = `600` evaluations at `B=1`); `v0.2.0` sweeps `GSM8K-40` across static batch sizes `B = 1..8` and the first `32` items at `B = 16`, then solves the exact Jevons break-even demand multiplier (`m*`).
+> **Quantizing an AI model to 4-bit (`bitsandbytes NF4`) looked 43% greener on above-idle energy, until GPU idle power was counted: gross GPU-board savings shrank to 5.7% at `B=1`, and batching `BF16` cut gross GPU energy by 89.5% and beat `bitsandbytes NF4` at every batch size above 1 in our single-pass sweep.**
+> Phase 1 measures real NVIDIA `L4` GPU Joules per verified correct math answer (`GSM8K-40 + MATH-20`, `60` unique items x `5` pairs = `600` evaluations at `B=1`); `v0.2.0` sweeps `GSM8K-40` across static batch sizes `B = 1..8` and the first `32` items at `B = 16`, and reports how much demand growth would cancel the saving (`m* = 1 / r_e`).
 
 [![CI](https://github.com/prasiddhadshrestha/jevons-compute-telemetry/actions/workflows/ci.yml/badge.svg)](https://github.com/prasiddhadshrestha/jevons-compute-telemetry/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB)](#)
@@ -9,7 +9,7 @@
 
 **Case Study:** [Why -42.8% GPU Compute Savings Shrank to -5.7% Once Idle Power Counted](https://prasi.dev/notes/jevons-wall-plug-gap) ([`prasi.dev/projects#jct`](https://prasi.dev/projects#jct))
 
-**System Boundary:** Energy measurements are NVML GPU-board energy only; CPU, host RAM, storage, and datacenter cooling/PUE are excluded.
+**System Boundary & Scope:** Energy measurements are NVML GPU-board energy only; CPU, host RAM, storage, and datacenter cooling/PUE are excluded. Results are for `bitsandbytes NF4` through Hugging Face `generate` with static batching on one 72 W L4. Fused or non-bitsandbytes 4-bit methods (`GPTQ`, `AWQ`, `llama.cpp`) have been reported to save energy (Basta 2026; Laskowski et al. 2026), and continuous batching removes the straggler waste seen at `B=16` (Orca, OSDI 2022).
 
 ## Visual Summary (`v0.2.0` Single-Pass Batch-Size Sweep on NVIDIA `L4`)
 
@@ -17,12 +17,14 @@
 
 ![Jevons Break-Even Multiplier m* and Idle Gap Across Batch Sizes](docs/assets/jevons_rebound_surface.png)
 
-## `v0.2.0` Key Discovery: Batching `BF16` Beats 4-Bit `NF4` on Gross GPU Energy
+## `v0.2.0` Result: Batching `BF16` Beats `bitsandbytes NF4` on Gross GPU Energy (Consistent with Poddar et al., NAACL 2025)
+
+This matches published findings that `bitsandbytes` 4-bit is slower and uses more energy at a fixed batch size, and that batching is the dominant lever (Poddar et al., NAACL 2025; Chung et al., ML.ENERGY, NeurIPS 2025). The part this repo adds is the accounting: on the same stability-gated run, `bitsandbytes NF4` saved `42.8%` of above-idle energy but only `5.7%` of total GPU-board energy at `B=1`.
 
 ### What Actually Surprised Me (30 Seconds)
-1. **4-bit used MORE gross GPU energy than full precision at `B >= 2` (despite drawing less power):** At `B=1`, 4-bit saved only `4.5%` (sweep) to `5.7%` (Phase 1) in gross GPU energy. We expected batching to widen that lead. Instead, once `BF16` shared its weight-loading cost across `2+` prompts, `NF4`'s on-the-fly unpacking lag kept the GPU running longer, so `NF4` used **more total energy (Joules)** per correct answer at every batch size `B = 2..16` in this single-pass sweep even though its average power draw (`W`) was lower.
-2. **Simply batching `BF16` cut gross GPU energy by `89.5%`:** Scaling native `BF16` from `B=1` (`n=40`) to `B=16` (`n=32`) dropped gross GPU energy per correct answer from `1,272.5 J` to `133.3 J` (`9.5x` less energy) and boosted throughput `9.8x`. That used `9.1x` less energy per correct answer than `NF4` at `B=1` (batching plus precision); at equal `B=16`, `BF16` still used `2.06x` less energy.
-3. **4-bit actually used MORE peak VRAM than `BF16` at `B=16` (`13.1 GB` vs `11.3 GB`):** One slow `NF4` answer hit the `768`-token limit and held `15` finished prompts hostage in static batching (`56.6%` dead waiting slots vs `33.0%` on `BF16`), likely because the longest sequence keeps the whole batch's KV cache allocated.
+1. **`bitsandbytes NF4` used MORE gross GPU energy than `BF16` at `B >= 2` (despite drawing less power):** At `B=1`, `bitsandbytes NF4` saved `4.5%` (sweep) to `5.7%` (Phase 1) in gross GPU energy, and we expected batching to widen that lead. Instead, once `BF16` amortized its weight-loading cost across `2+` prompts, `NF4`'s on-the-fly dequantization lag kept the GPU running longer, so `bitsandbytes NF4` used **more total energy (Joules)** per correct answer at every batch size `B = 2..16` in this single-pass sweep even though its average power draw (`W`) was lower. Poddar et al. (NAACL 2025) already reported this total-energy penalty for `bitsandbytes` 4-bit at fixed batch sizes; seeing it firsthand alongside the `B=1` idle-accounting flip was the main takeaway here.
+2. **Simply batching `BF16` cut gross GPU energy by `89.5%`:** We expected quantization to be the bigger lever than batching. Instead, consistent with ML.ENERGY (Chung et al., NeurIPS 2025), scaling native `BF16` from `B=1` (`n=40`) to `B=16` (`n=32`) dropped gross GPU energy per correct answer from `1,272.5 J` to `133.3 J` (`9.5x` less energy) and boosted throughput `9.8x`. That used `9.1x` less energy per correct answer than `bitsandbytes NF4` at `B=1` (batching plus precision); at equal `B=16`, `BF16` still used `2.06x` less energy.
+3. **`bitsandbytes NF4` used MORE peak VRAM than `BF16` at `B=16` (`13.1 GB` vs `11.3 GB`):** We expected 4-bit weights to keep peak VRAM strictly lower at every batch size. Instead, one slow `NF4` answer hit the `768`-token limit and held `15` finished prompts hostage in static batching (`56.6%` dead waiting slots vs `33.0%` on `BF16`), likely because the longest sequence keeps the whole batch's KV cache allocated (the static-batching straggler problem that continuous batching removes; Yu et al., Orca, OSDI 2022).
 
 Measured on NVIDIA `L4` (`24 GB`, `Qwen3-4B`, `GSM8K-40` at `B=1..8`, first `32` items at `B=16`; **one block per precision per batch size, single pass `n=1` per cell, no confidence intervals**; `v0.2.0` ships block-level summaries only) in `reports/v020_batch_sweep/`:
 
@@ -36,21 +38,14 @@ Measured on NVIDIA `L4` (`24 GB`, `Qwen3-4B`, `GSM8K-40` at `B=1..8`, first `32`
 
 *\*Note on `B=1` incremental row:* `b1_p1_pos1_bf16` was the very first block of the run (`idle_watts = 28.85 W` vs `33.57-35.15 W`, median `34.81 W`, across the other 9 blocks). Recomputing `B=1` incremental energy with the median idle gives `r_e_inc ~= 0.59` and an idle gap of `~37 pp`; gross energy figures (`1,272.5 J`, `-89.5%`, `9.1x`) are unaffected.
 
-- **No `NF4` crossover (`B = 1..16`):** On-the-fly `bitsandbytes` dequantization keeps `NF4` slower at every batch size (`0.53x-0.83x`) and makes `NF4` **use more gross GPU energy than `BF16` at every `B >= 2` in this single-pass sweep** (`m*_gross < 1.0`).
+- **No `bitsandbytes NF4` crossover (`B = 1..16`):** On-the-fly `bitsandbytes` dequantization keeps `NF4` slower at every batch size (`0.53x-0.83x`) and makes `bitsandbytes NF4` **use more gross GPU energy than `BF16` at every `B >= 2` in this single-pass sweep** (`m*_gross < 1.0`).
 - **Batching `BF16` is the real lever:** Scaling `BF16` from `B=1` (`n=40`) to `B=16` (`n=32`) cuts gross GPU `E_success` by **`-89.5%`** (`1,272.5 -> 133.3 J`, `9.5x` less energy) and boosts throughput **`9.8x`** (`15.2 -> 149.2 tok/s`) with `90.6%` accuracy (`29/32`).
 - **Static-batching straggler amplification (`B=16`):** One `NF4` truncation (`max_new_tokens=768`) held 15 other prompts hostage, driving `NF4` padding waste to **`56.6%`** (vs `33.0%` `BF16`) and pushing `NF4` peak VRAM (`13.1 GB`) above `BF16` (`11.3 GB`).
-
-## The Intuition (30 Seconds)
-Quantizing an LLM from `BF16` to `NF4 4-bit` cuts incremental GPU compute energy per correct answer (`E_success`), even when dequantization slows latency down.
-
-Rather than forcing synthetic retry loops to manufacture a rebound, `jct` separates the problem into two clean layers:
-- **Layer A (Hardware Watt-Meter):** Measure NVML GPU-board energy per verified correct answer (`E_success = incremental_joules / total_correct` and gross idle-inclusive energy) on an NVIDIA `L4` under a thermal stability gate (`|dT/dt| <= 0.1 C/s` and `<= 5%` idle power spread over `20s`) and counterbalanced `AB / BA` blocks.
-- **Layer B (Economic Rebound Model):** Given the measured engineering energy ratio `r_e = E_success(4-bit) / E_success(BF16)`, compute the exact break-even demand multiplier `m* = 1 / r_e` and critical price elasticity `eps* = ln(1 / r_e) / ln(p0 / p1)` where aggregate energy `E1 / E0 >= 1`.
 
 ## 5-Pair L4 Phase 1 Results (`Qwen3-4B`, `GSM8K-40 + MATH-20`, `B=1`)
 Measured across `10` counterbalanced blocks (`5` `AB / BA / AB / BA / AB` pairs; `60` unique math items answered `5` times per precision = `600` evaluations, `0` unstable blocks; full task traces and per-poll power samples archived) in `reports/phase01_clean/`:
 
-| Metric | `BF16` | `NF4 4-bit` | Delta |
+| Metric | `BF16` | `bitsandbytes NF4` | Delta |
 |---|---|---|---|
 | Total Duration (`5` blocks) | `6,449.06 s` | `8,322.76 s` | `+29.05%` slower |
 | Gross GPU Energy (idle-inclusive) | `412,238.63 J` | `388,627.54 J` | `-5.73%` |
@@ -60,9 +55,14 @@ Measured across `10` counterbalanced blocks (`5` `AB / BA / AB / BA / AB` pairs;
 | `MATH-20` Accuracy (cov / trunc) | `50.0%` (`0.85` / `20`) | `55.0%` (`0.85` / `15`) | `+5.0 pp` |
 | Pooled Accuracy | `76.67%` (`46/60`) | `76.67%` (`46/60`) | Exact tie |
 
-### Layer B Economic Thresholds (`r_e = 0.5725` Incremental)
-- **Break-even demand multiplier:** `m* = 1.7467x` (savings vanish once demand grows by `74.7%`).
-- **Critical price elasticity (`eps*`):**
+## Measurement Layers & Break-Even Sensitivity (`m* = 1 / r_e`)
+`jct` separates hardware telemetry from demand-rebound sensitivity into two layers:
+- **Layer A (Hardware Watt-Meter):** Measure NVML GPU-board energy per verified correct answer (`E_success = incremental_joules / total_correct` and gross idle-inclusive energy) on an NVIDIA `L4` under a thermal stability gate (`|dT/dt| <= 0.1 C/s` and `<= 5%` idle power spread over `20s`) and counterbalanced `AB / BA` blocks.
+- **Layer B (Break-Even Sensitivity Identity):** Given the measured engineering energy ratio `r_e = E_success(NF4) / E_success(BF16)`, report how much demand growth would cancel the saving (`m* = 1 / r_e`, the algebraic backfire threshold) and the corresponding constant-elasticity threshold `eps* = ln(1 / r_e) / ln(p0 / p1)` where aggregate energy `E1 / E0 >= 1`.
+
+### Layer B Sensitivity Table (`r_e = 0.5725` Incremental)
+- **Break-even demand multiplier:** `m* = 1.7467x` (savings vanish once demand grows by `74.7%`; on gross GPU energy `r_e = 0.9427`, `m* = 1.0608x`).
+- **Critical price elasticity (`eps*`, incremental):**
   - `25%` price drop (`p1/p0 = 0.75`): `eps* = 1.9387`
   - `50%` price drop (`p1/p0 = 0.50`): `eps* = 0.8047`
   - `60%` price drop (`p1/p0 = 0.40`): `eps* = 0.6087`
