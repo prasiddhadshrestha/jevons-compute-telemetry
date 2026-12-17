@@ -8,7 +8,7 @@
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB)](#)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**Case Study:** [Why -42.8% GPU Compute Savings Shrank to -5.7% Once Idle Power Counted](https://prasi.dev/notes/jevons-wall-plug-gap) ([`prasi.dev/projects#jct`](https://prasi.dev/projects#jct))
+**Case Study:** [Why -42.8% GPU Compute Savings Shrank to -5.7% Once Idle Power Counted](https://prasi.dev/notes/jevons-gpu-board-gap) ([`prasi.dev/projects#jct`](https://prasi.dev/projects#jct))
 
 **Disclosure & System Boundary:** GPU-board energy from NVML on one NVIDIA L4 (72 W limit), `Qwen3-4B`, 40 GSM8K questions, greedy decoding, `vLLM 0.35.0`; steady-state generation only (model load and compile excluded). AWQ uses Qwen's published AWQ checkpoint (`Qwen/Qwen3-4B-AWQ`), not on-the-fly quantization. `bitsandbytes` could not be loaded in `vLLM 0.35.0`, so kernel and engine effects are not separated. Idle baseline (`~18 W`) is measured differently from `v0.2` (`~34.8 W`); above-idle numbers are not comparable across versions. CPU, host RAM, storage, and datacenter cooling/PUE are excluded.
 
