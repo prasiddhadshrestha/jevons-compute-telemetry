@@ -1,0 +1,449 @@
+{
+  "total_cells": 24,
+  "unstable_cells": 0,
+  "all_teardowns_clean": true,
+  "max_pre_cell_mem_mb": 473.8,
+  "cells": [
+    {
+      "engine": "hf_static",
+      "precision_config": "bf16",
+      "model_id": "Qwen/Qwen3-4B",
+      "active_quant_kernel": "hf_torch.bfloat16",
+      "concurrency": 1,
+      "n_repeats": 3,
+      "range_available": true,
+      "unstable_cells": 0,
+      "tasks_per_repeat": 40,
+      "correct_per_repeat": [
+        36,
+        36,
+        36
+      ],
+      "accuracy_label": "36/40",
+      "accuracy_single_sample": 0.9,
+      "truncations_per_repeat": [
+        1,
+        1,
+        1
+      ],
+      "mean_duration_sec": 602.141,
+      "mean_watts": 67.48,
+      "mean_idle_watts": 17.8,
+      "mean_gross_joules": 40627.25,
+      "mean_incremental_joules": 29909.18,
+      "mean_tokens_per_sec": 17.689,
+      "tokens_per_sec_range": [
+        17.375,
+        17.988
+      ],
+      "mean_e_success_inc": 830.811,
+      "mean_e_success_gross": 1128.535,
+      "e_success_gross_range": [
+        1118.11,
+        1139.519
+      ],
+      "e_success_inc_range": [
+        825.717,
+        836.995
+      ],
+      "mean_padding_waste_ratio": 0.0,
+      "peak_mem_mb": 8624.9
+    },
+    {
+      "engine": "hf_static",
+      "precision_config": "bf16",
+      "model_id": "Qwen/Qwen3-4B",
+      "active_quant_kernel": "hf_torch.bfloat16",
+      "concurrency": 16,
+      "n_repeats": 3,
+      "range_available": true,
+      "unstable_cells": 0,
+      "tasks_per_repeat": 40,
+      "correct_per_repeat": [
+        35,
+        35,
+        35
+      ],
+      "accuracy_label": "35/40",
+      "accuracy_single_sample": 0.875,
+      "truncations_per_repeat": [
+        0,
+        0,
+        0
+      ],
+      "mean_duration_sec": 88.285,
+      "mean_watts": 68.12,
+      "mean_idle_watts": 17.91,
+      "mean_gross_joules": 6013.89,
+      "mean_incremental_joules": 4432.76,
+      "mean_tokens_per_sec": 119.2,
+      "tokens_per_sec_range": [
+        117.529,
+        120.962
+      ],
+      "mean_e_success_inc": 126.651,
+      "mean_e_success_gross": 171.826,
+      "e_success_gross_range": [
+        170.344,
+        173.288
+      ],
+      "e_success_inc_range": [
+        125.633,
+        127.578
+      ],
+      "mean_padding_waste_ratio": 0.4139,
+      "peak_mem_mb": 11242.9
+    },
+    {
+      "engine": "vllm",
+      "precision_config": "awq_marlin",
+      "model_id": "Qwen/Qwen3-4B-AWQ",
+      "active_quant_kernel": "auto_awq",
+      "concurrency": 1,
+      "n_repeats": 3,
+      "range_available": true,
+      "unstable_cells": 0,
+      "tasks_per_repeat": 40,
+      "correct_per_repeat": [
+        33,
+        33,
+        33
+      ],
+      "accuracy_label": "33/40",
+      "accuracy_single_sample": 0.825,
+      "truncations_per_repeat": [
+        1,
+        1,
+        1
+      ],
+      "mean_duration_sec": 138.374,
+      "mean_watts": 71.97,
+      "mean_idle_watts": 17.84,
+      "mean_gross_joules": 9958.58,
+      "mean_incremental_joules": 7490.44,
+      "mean_tokens_per_sec": 82.161,
+      "tokens_per_sec_range": [
+        82.078,
+        82.251
+      ],
+      "mean_e_success_inc": 226.983,
+      "mean_e_success_gross": 301.775,
+      "e_success_gross_range": [
+        301.452,
+        302.157
+      ],
+      "e_success_inc_range": [
+        226.779,
+        227.191
+      ],
+      "mean_padding_waste_ratio": 0.0,
+      "peak_mem_mb": 19538.0
+    },
+    {
+      "engine": "vllm",
+      "precision_config": "awq_marlin",
+      "model_id": "Qwen/Qwen3-4B-AWQ",
+      "active_quant_kernel": "auto_awq",
+      "concurrency": 4,
+      "n_repeats": 3,
+      "range_available": true,
+      "unstable_cells": 0,
+      "tasks_per_repeat": 40,
+      "correct_per_repeat": [
+        33,
+        33,
+        33
+      ],
+      "accuracy_label": "33/40",
+      "accuracy_single_sample": 0.825,
+      "truncations_per_repeat": [
+        0,
+        0,
+        0
+      ],
+      "mean_duration_sec": 37.112,
+      "mean_watts": 71.91,
+      "mean_idle_watts": 18.13,
+      "mean_gross_joules": 2668.68,
+      "mean_incremental_joules": 1995.83,
+      "mean_tokens_per_sec": 294.918,
+      "tokens_per_sec_range": [
+        294.367,
+        295.707
+      ],
+      "mean_e_success_inc": 60.48,
+      "mean_e_success_gross": 80.869,
+      "e_success_gross_range": [
+        80.584,
+        81.054
+      ],
+      "e_success_inc_range": [
+        60.278,
+        60.732
+      ],
+      "mean_padding_waste_ratio": 0.0,
+      "peak_mem_mb": 19058.0
+    },
+    {
+      "engine": "vllm",
+      "precision_config": "awq_marlin",
+      "model_id": "Qwen/Qwen3-4B-AWQ",
+      "active_quant_kernel": "auto_awq",
+      "concurrency": 16,
+      "n_repeats": 3,
+      "range_available": true,
+      "unstable_cells": 0,
+      "tasks_per_repeat": 40,
+      "correct_per_repeat": [
+        33,
+        33,
+        33
+      ],
+      "accuracy_label": "33/40",
+      "accuracy_single_sample": 0.825,
+      "truncations_per_repeat": [
+        0,
+        0,
+        0
+      ],
+      "mean_duration_sec": 13.584,
+      "mean_watts": 71.72,
+      "mean_idle_watts": 18.37,
+      "mean_gross_joules": 974.22,
+      "mean_incremental_joules": 724.73,
+      "mean_tokens_per_sec": 816.329,
+      "tokens_per_sec_range": [
+        814.888,
+        817.05
+      ],
+      "mean_e_success_inc": 21.961,
+      "mean_e_success_gross": 29.522,
+      "e_success_gross_range": [
+        29.492,
+        29.542
+      ],
+      "e_success_inc_range": [
+        21.699,
+        22.133
+      ],
+      "mean_padding_waste_ratio": 0.0,
+      "peak_mem_mb": 19136.0
+    },
+    {
+      "engine": "vllm",
+      "precision_config": "bf16",
+      "model_id": "Qwen/Qwen3-4B",
+      "active_quant_kernel": "bf16_dense",
+      "concurrency": 1,
+      "n_repeats": 3,
+      "range_available": true,
+      "unstable_cells": 0,
+      "tasks_per_repeat": 40,
+      "correct_per_repeat": [
+        35,
+        35,
+        35
+      ],
+      "accuracy_label": "35/40",
+      "accuracy_single_sample": 0.875,
+      "truncations_per_repeat": [
+        1,
+        1,
+        1
+      ],
+      "mean_duration_sec": 356.612,
+      "mean_watts": 71.92,
+      "mean_idle_watts": 17.53,
+      "mean_gross_joules": 25649.24,
+      "mean_incremental_joules": 19397.8,
+      "mean_tokens_per_sec": 30.128,
+      "tokens_per_sec_range": [
+        30.124,
+        30.135
+      ],
+      "mean_e_success_inc": 554.223,
+      "mean_e_success_gross": 732.836,
+      "e_success_gross_range": [
+        732.768,
+        732.877
+      ],
+      "e_success_inc_range": [
+        543.54,
+        562.744
+      ],
+      "mean_padding_waste_ratio": 0.0,
+      "peak_mem_mb": 19526.0
+    },
+    {
+      "engine": "vllm",
+      "precision_config": "bf16",
+      "model_id": "Qwen/Qwen3-4B",
+      "active_quant_kernel": "bf16_dense",
+      "concurrency": 4,
+      "n_repeats": 3,
+      "range_available": true,
+      "unstable_cells": 0,
+      "tasks_per_repeat": 40,
+      "correct_per_repeat": [
+        35,
+        35,
+        35
+      ],
+      "accuracy_label": "35/40",
+      "accuracy_single_sample": 0.875,
+      "truncations_per_repeat": [
+        1,
+        1,
+        1
+      ],
+      "mean_duration_sec": 102.203,
+      "mean_watts": 71.93,
+      "mean_idle_watts": 18.17,
+      "mean_gross_joules": 7351.03,
+      "mean_incremental_joules": 5494.0,
+      "mean_tokens_per_sec": 104.175,
+      "tokens_per_sec_range": [
+        104.164,
+        104.187
+      ],
+      "mean_e_success_inc": 156.971,
+      "mean_e_success_gross": 210.03,
+      "e_success_gross_range": [
+        209.806,
+        210.187
+      ],
+      "e_success_inc_range": [
+        155.984,
+        157.592
+      ],
+      "mean_padding_waste_ratio": 0.0,
+      "peak_mem_mb": 19062.0
+    },
+    {
+      "engine": "vllm",
+      "precision_config": "bf16",
+      "model_id": "Qwen/Qwen3-4B",
+      "active_quant_kernel": "bf16_dense",
+      "concurrency": 16,
+      "n_repeats": 3,
+      "range_available": true,
+      "unstable_cells": 0,
+      "tasks_per_repeat": 40,
+      "correct_per_repeat": [
+        36,
+        36,
+        36
+      ],
+      "accuracy_label": "36/40",
+      "accuracy_single_sample": 0.9,
+      "truncations_per_repeat": [
+        0,
+        0,
+        0
+      ],
+      "mean_duration_sec": 39.834,
+      "mean_watts": 71.91,
+      "mean_idle_watts": 17.94,
+      "mean_gross_joules": 2864.48,
+      "mean_incremental_joules": 2149.85,
+      "mean_tokens_per_sec": 267.182,
+      "tokens_per_sec_range": [
+        267.117,
+        267.252
+      ],
+      "mean_e_success_inc": 59.718,
+      "mean_e_success_gross": 79.569,
+      "e_success_gross_range": [
+        79.506,
+        79.628
+      ],
+      "e_success_inc_range": [
+        59.7,
+        59.728
+      ],
+      "mean_padding_waste_ratio": 0.0,
+      "peak_mem_mb": 19194.0
+    }
+  ],
+  "block1_precision_comparisons": [
+    {
+      "concurrency": 1,
+      "baseline": "vllm:bf16",
+      "candidate": "vllm:awq_marlin",
+      "candidate_model_id": "Qwen/Qwen3-4B-AWQ",
+      "active_quant_kernel": "auto_awq",
+      "n_repeats": 3,
+      "range_available": true,
+      "throughput_speedup_ratio": 2.7271,
+      "wall_time_speedup_ratio": 2.5772,
+      "raw_gross_energy_ratio": 0.3883,
+      "r_e_incremental": 0.4096,
+      "r_e_gross": 0.4118,
+      "idle_gap_pp": 0.22,
+      "m_star_incremental": 2.4414,
+      "m_star_gross": 2.4284,
+      "accuracy_bf16_label": "35/40",
+      "accuracy_candidate_label": "33/40",
+      "accuracy_bf16": 0.875,
+      "accuracy_candidate": 0.825,
+      "accuracy_delta_pp": -5.0,
+      "beats_bf16_gross": true
+    },
+    {
+      "concurrency": 4,
+      "baseline": "vllm:bf16",
+      "candidate": "vllm:awq_marlin",
+      "candidate_model_id": "Qwen/Qwen3-4B-AWQ",
+      "active_quant_kernel": "auto_awq",
+      "n_repeats": 3,
+      "range_available": true,
+      "throughput_speedup_ratio": 2.831,
+      "wall_time_speedup_ratio": 2.7539,
+      "raw_gross_energy_ratio": 0.363,
+      "r_e_incremental": 0.3853,
+      "r_e_gross": 0.385,
+      "idle_gap_pp": -0.03,
+      "m_star_incremental": 2.5954,
+      "m_star_gross": 2.5974,
+      "accuracy_bf16_label": "35/40",
+      "accuracy_candidate_label": "33/40",
+      "accuracy_bf16": 0.875,
+      "accuracy_candidate": 0.825,
+      "accuracy_delta_pp": -5.0,
+      "beats_bf16_gross": true
+    },
+    {
+      "concurrency": 16,
+      "baseline": "vllm:bf16",
+      "candidate": "vllm:awq_marlin",
+      "candidate_model_id": "Qwen/Qwen3-4B-AWQ",
+      "active_quant_kernel": "auto_awq",
+      "n_repeats": 3,
+      "range_available": true,
+      "throughput_speedup_ratio": 3.0553,
+      "wall_time_speedup_ratio": 2.9324,
+      "raw_gross_energy_ratio": 0.3401,
+      "r_e_incremental": 0.3677,
+      "r_e_gross": 0.371,
+      "idle_gap_pp": 0.33,
+      "m_star_incremental": 2.7196,
+      "m_star_gross": 2.6954,
+      "accuracy_bf16_label": "36/40",
+      "accuracy_candidate_label": "33/40",
+      "accuracy_bf16": 0.9,
+      "accuracy_candidate": 0.825,
+      "accuracy_delta_pp": -7.5,
+      "beats_bf16_gross": true
+    }
+  ],
+  "block2_engine_scheduling_decomposition": {
+    "precision_config": "bf16",
+    "engine_effect_c1_gross_energy_ratio": 0.6494,
+    "engine_effect_c1_speedup": 1.7032,
+    "total_c16_gross_energy_ratio": 0.4631,
+    "total_c16_speedup": 2.2415,
+    "scheduling_effect_c16_gross_energy_ratio": 0.7131,
+    "scheduling_effect_c16_speedup": 1.3161,
+    "hf_b16_padding_waste_ratio": 0.4139
+  }
+}

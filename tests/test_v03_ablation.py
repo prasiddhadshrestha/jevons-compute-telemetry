@@ -44,7 +44,7 @@ def _cell(
         order_position=1,
         unstable_condition=False,
         pre_cell_mem_mb=pre_cell_mem_mb,
-        idle_watts=34.5,
+        idle_watts=18.0,
         duration_sec=duration_sec,
         gross_joules=gross_joules,
         incremental_joules=incremental_joules,
@@ -55,12 +55,12 @@ def _cell(
         total_generated_tokens=total_generated_tokens,
         total_padded_slot_tokens=total_padded_slot_tokens,
         peak_mem_mb=8000.0,
+        mean_watts=71.9,
     )
 
 
-def test_generate_v03_schedule_counterbalances_repeats() -> None:
+def test_generate_v03_schedule_alternates_precision_across_repeats() -> None:
     sched = generate_v03_schedule(concurrencies=[1, 4, 16], include_bnb_vllm=True, n_repeats=2)
-    # 2 repeats * (3 conc * 3 precisions + 2 HF BF16 cells) = 22 cells
     assert len(sched) == 22
     r1_c1 = [
         s["precision_config"]
@@ -81,10 +81,10 @@ def test_generate_v03_schedule_counterbalances_repeats() -> None:
 
 
 def test_decompose_v03_ablation_separates_kernel_engine_and_scheduling() -> None:
-    # Construct exact multiplicative test case:
+    # Exact multiplicative test case:
     # Block 2 (BF16):
     # - c=1: HF = 1000 J/ok (20 tok/s), vLLM = 500 J/ok (40 tok/s) -> eng=0.50, spd=2.0
-    # - c=16: HF = 200 J/ok (100 tok/s, 30% pad), vLLM = 60 J/ok (300 tok/s, 0% pad)
+    # - c=16: HF = 200 J/ok (100 tok/s, 30% pad), vLLM = 60 J/ok (300 tok/s)
     #   -> total=0.30, spd=3.0 -> pure scheduling ratio=0.60, spd=1.5
     # Block 1 (vLLM c=1):
     # - BF16 = 500 J gross / 300 J inc; AWQ-Marlin = 300 J gross / 210 J inc
@@ -157,8 +157,10 @@ def test_decompose_v03_ablation_separates_kernel_engine_and_scheduling() -> None
     assert b1[0]["candidate"] == "vllm:awq_marlin"
     assert b1[0]["r_e_gross"] == pytest.approx(0.6, rel=1e-3)
     assert b1[0]["r_e_incremental"] == pytest.approx(0.7, rel=1e-3)
+    assert b1[0]["raw_gross_energy_ratio"] == pytest.approx(0.6, rel=1e-3)
+    assert b1[0]["accuracy_bf16_label"] == "36/40"
     assert b1[0]["beats_bf16_gross"] is True
-    assert b1[0]["ci_available"] is False
+    assert b1[0]["range_available"] is False
 
     b2 = out["block2_engine_scheduling_decomposition"]
     assert isinstance(b2, dict)
@@ -168,10 +170,10 @@ def test_decompose_v03_ablation_separates_kernel_engine_and_scheduling() -> None
     assert b2["scheduling_effect_c16_gross_energy_ratio"] == pytest.approx(0.6, rel=1e-3)
     assert b2["scheduling_effect_c16_speedup"] == pytest.approx(1.5, rel=1e-3)
     assert b2["hf_b16_padding_waste_ratio"] == pytest.approx(0.3, rel=1e-2)
-    assert b2["vllm_c16_padding_waste_ratio"] == 0.0
+    assert "vllm_c16_padding_waste_ratio" not in b2
 
 
-def test_bootstrap_ci_enabled_only_for_repeats_and_teardown_gate_flags_leak() -> None:
+def test_range_reporting_without_pseudo_replicated_accuracy() -> None:
     records = [
         _cell(
             "r1",
@@ -182,7 +184,8 @@ def test_bootstrap_ci_enabled_only_for_repeats_and_teardown_gate_flags_leak() ->
             1,
             duration_sec=200.0,
             gross_joules=14400.0,
-            incremental_joules=7500.0,
+            incremental_joules=10800.0,
+            total_correct=35,
             pre_cell_mem_mb=1500.0,
         ),
         _cell(
@@ -194,7 +197,21 @@ def test_bootstrap_ci_enabled_only_for_repeats_and_teardown_gate_flags_leak() ->
             2,
             duration_sec=210.0,
             gross_joules=15120.0,
-            incremental_joules=7875.0,
+            incremental_joules=11340.0,
+            total_correct=35,
+            pre_cell_mem_mb=100.0,
+        ),
+        _cell(
+            "r3",
+            "block1_precision",
+            "vllm",
+            "bf16",
+            1,
+            3,
+            duration_sec=205.0,
+            gross_joules=14760.0,
+            incremental_joules=11070.0,
+            total_correct=35,
             pre_cell_mem_mb=100.0,
         ),
     ]
@@ -202,8 +219,12 @@ def test_bootstrap_ci_enabled_only_for_repeats_and_teardown_gate_flags_leak() ->
     assert out["all_teardowns_clean"] is False
     cells = out["cells"]
     assert isinstance(cells, list) and len(cells) == 1
-    assert cells[0]["ci_available"] is True
-    assert cells[0]["e_success_gross_ci95"] is not None
+    cell = cells[0]
+    assert cell["tasks_per_repeat"] == 40
+    assert cell["correct_per_repeat"] == (35, 35, 35)
+    assert cell["accuracy_label"] == "35/40"
+    assert cell["range_available"] is True
+    assert cell["e_success_gross_range"] == (411.429, 432.0)
 
 
 def test_load_v03_ablation_manifest_roundtrip(tmp_path: Path) -> None:
@@ -217,22 +238,22 @@ def test_load_v03_ablation_manifest_roundtrip(tmp_path: Path) -> None:
                 "precision_config": "awq_marlin",
                 "model_id": "Qwen/Qwen3-4B-AWQ",
                 "model_revision_sha": "deadbeef",
-                "active_quant_kernel": "awq_marlin",
+                "active_quant_kernel": "auto_awq",
                 "concurrency": 16,
                 "repeat_index": 1,
                 "order_position": 1,
                 "unstable_condition": False,
                 "pre_cell_mem_mb": 210.5,
-                "idle_watts": 34.2,
-                "duration_sec": 42.5,
-                "gross_joules": 2650.0,
-                "incremental_joules": 1196.5,
+                "idle_watts": 18.2,
+                "duration_sec": 13.6,
+                "gross_joules": 975.0,
+                "incremental_joules": 727.5,
                 "total_tasks": 40,
-                "total_correct": 35,
+                "total_correct": 33,
                 "total_valid": 40,
                 "total_truncated": 0,
-                "total_generated_tokens": 10400,
-                "total_padded_slot_tokens": 10400,
+                "total_generated_tokens": 11089,
+                "total_padded_slot_tokens": 11089,
                 "peak_mem_mb": 19500.0,
             }
         ],
@@ -241,5 +262,5 @@ def test_load_v03_ablation_manifest_roundtrip(tmp_path: Path) -> None:
     p.write_text(json.dumps(payload), encoding="utf-8")
     loaded = load_v03_ablation_manifest(p)
     assert len(loaded) == 1
-    assert loaded[0].active_quant_kernel == "awq_marlin"
-    assert loaded[0].padding_waste_ratio == 0.0
+    assert loaded[0].active_quant_kernel == "auto_awq"
+    assert loaded[0].total_correct == 33

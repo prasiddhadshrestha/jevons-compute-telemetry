@@ -5,13 +5,17 @@ n=32 B=16 measurements into the decomposition):
 - Block 1 (Precision / Kernel, engine fixed = vLLM): BF16 vs AWQ-Marlin vs
   optional bitsandbytes NF4 at c = 1, 4, 16.
 - Block 2 (Engine vs Scheduling, precision fixed = BF16): HF static vs vLLM
-  at B = c = 1 (pure engine effect) and B = c = 16 (engine + scheduling effect).
+  at B = c = 1 (engine stack effect) and B = c = 16 (engine + scheduling).
+
+Audit-hardened reporting rules:
+- Greedy decoding repeats are timing/energy repeats only, never pooled into
+  120 pseudo-replicated accuracy tasks (accuracy is reported per 40-item sample).
+- Small-n repeats (n = 3) report exact [min, max] ranges, never bootstrap 95% CIs.
 """
 
 from __future__ import annotations
 
 import json
-import random
 import statistics
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -95,7 +99,7 @@ class AblationCellRecord:
 
 @dataclass(frozen=True)
 class AggregatedCell:
-    """Aggregated metrics across repeats for one (engine, precision, concurrency)."""
+    """Aggregated timing/energy repeats for one (engine, precision, concurrency)."""
 
     engine: str
     precision_config: str
@@ -103,48 +107,42 @@ class AggregatedCell:
     active_quant_kernel: str
     concurrency: int
     n_repeats: int
-    ci_available: bool
+    range_available: bool
     unstable_cells: int
-    total_tasks: int
-    total_correct: int
-    accuracy: float
-    truncations: int
+    tasks_per_repeat: int
+    correct_per_repeat: tuple[int, ...]
+    accuracy_label: str
+    accuracy_single_sample: float
+    truncations_per_repeat: tuple[int, ...]
     mean_duration_sec: float
+    mean_watts: float
+    mean_idle_watts: float
     mean_gross_joules: float
     mean_incremental_joules: float
     mean_tokens_per_sec: float
+    tokens_per_sec_range: tuple[float, float] | None
     mean_e_success_inc: float | None
     mean_e_success_gross: float | None
-    e_success_gross_ci95: tuple[float, float] | None
-    e_success_inc_ci95: tuple[float, float] | None
+    e_success_gross_range: tuple[float, float] | None
+    e_success_inc_range: tuple[float, float] | None
     mean_padding_waste_ratio: float
     peak_mem_mb: float
 
 
-def _bootstrap_ci95(
-    values: list[float],
-    *,
-    n_boot: int = 2000,
-    seed: int = 42,
-) -> tuple[float, float] | None:
-    """Return deterministic 95% bootstrap CI only when n >= 2; None for single-pass."""
+def _min_max_range(values: list[float]) -> tuple[float, float] | None:
+    """Return exact [min, max] range over repeats when n >= 2; None for single-pass."""
     if len(values) < 2:
         return None
-    rng = random.Random(seed)
-    n = len(values)
-    means = sorted(sum(values[rng.randrange(n)] for _ in range(n)) / n for _ in range(n_boot))
-    lo = means[int(0.025 * n_boot)]
-    hi = means[min(n_boot - 1, int(0.975 * n_boot))]
-    return (round(lo, 3), round(hi, 3))
+    return (round(min(values), 3), round(max(values), 3))
 
 
 def generate_v03_schedule(
     *,
     concurrencies: list[int] | None = None,
     include_bnb_vllm: bool = True,
-    n_repeats: int = 2,
+    n_repeats: int = 3,
 ) -> list[dict[str, object]]:
-    """Build counterbalanced AB/BA subprocess schedule for Block 1 and Block 2."""
+    """Build precision-alternating subprocess schedule for Block 1 and Block 2."""
     if n_repeats < 1:
         raise ValueError("n_repeats must be >= 1.")
     conc = concurrencies or [1, 4, 16]
@@ -156,7 +154,6 @@ def generate_v03_schedule(
     order_pos = 0
 
     for rep in range(1, n_repeats + 1):
-        # Block 1: Precision ablation inside vLLM (reverse order on even repeats)
         for c in conc:
             cfgs = list(b1_configs) if rep % 2 == 1 else list(reversed(b1_configs))
             for cfg in cfgs:
@@ -173,8 +170,6 @@ def generate_v03_schedule(
                     }
                 )
 
-        # Block 2: Engine + scheduling ablation (BF16 only: HF static at B=1 and B=16)
-        # Paired against Block 1's vLLM BF16 at c=1 and c=16 within the same repeat.
         hf_concs = [1, 16] if rep % 2 == 1 else [16, 1]
         for b_size in hf_concs:
             order_pos += 1
@@ -194,15 +189,25 @@ def generate_v03_schedule(
 
 
 def _aggregate_cell_group(records: list[AblationCellRecord]) -> AggregatedCell:
-    first = records[0]
-    n_rep = len(records)
-    tasks = sum(r.total_tasks for r in records)
-    correct = sum(r.total_correct for r in records)
-    trunc = sum(r.total_truncated for r in records)
-    unstable = sum(1 for r in records if r.unstable_condition)
+    ordered = sorted(records, key=lambda r: r.repeat_index)
+    first = ordered[0]
+    n_rep = len(ordered)
+    tasks_per_rep = first.total_tasks
+    correct_per_rep = tuple(r.total_correct for r in ordered)
+    trunc_per_rep = tuple(r.total_truncated for r in ordered)
+    unstable = sum(1 for r in ordered if r.unstable_condition)
 
-    gross_es = [r.e_success_gross for r in records if r.e_success_gross is not None]
-    inc_es = [r.e_success_inc for r in records if r.e_success_inc is not None]
+    lo_c, hi_c = min(correct_per_rep), max(correct_per_rep)
+    acc_label = f"{lo_c}/{tasks_per_rep}" if lo_c == hi_c else f"{lo_c}-{hi_c}/{tasks_per_rep}"
+    acc_single = (
+        round(statistics.fmean(r.total_correct / r.total_tasks for r in ordered), 4)
+        if tasks_per_rep > 0
+        else 0.0
+    )
+
+    gross_es = [r.e_success_gross for r in ordered if r.e_success_gross is not None]
+    inc_es = [r.e_success_inc for r in ordered if r.e_success_inc is not None]
+    tps_vals = [r.tokens_per_sec for r in ordered]
 
     return AggregatedCell(
         engine=first.engine,
@@ -211,22 +216,26 @@ def _aggregate_cell_group(records: list[AblationCellRecord]) -> AggregatedCell:
         active_quant_kernel=first.active_quant_kernel,
         concurrency=first.concurrency,
         n_repeats=n_rep,
-        ci_available=n_rep >= 2,
+        range_available=n_rep >= 2,
         unstable_cells=unstable,
-        total_tasks=tasks,
-        total_correct=correct,
-        accuracy=round(correct / tasks, 4) if tasks > 0 else 0.0,
-        truncations=trunc,
-        mean_duration_sec=round(statistics.fmean(r.duration_sec for r in records), 3),
-        mean_gross_joules=round(statistics.fmean(r.gross_joules for r in records), 2),
-        mean_incremental_joules=round(statistics.fmean(r.incremental_joules for r in records), 2),
-        mean_tokens_per_sec=round(statistics.fmean(r.tokens_per_sec for r in records), 3),
+        tasks_per_repeat=tasks_per_rep,
+        correct_per_repeat=correct_per_rep,
+        accuracy_label=acc_label,
+        accuracy_single_sample=acc_single,
+        truncations_per_repeat=trunc_per_rep,
+        mean_duration_sec=round(statistics.fmean(r.duration_sec for r in ordered), 3),
+        mean_watts=round(statistics.fmean(r.mean_watts for r in ordered), 2),
+        mean_idle_watts=round(statistics.fmean(r.idle_watts for r in ordered), 2),
+        mean_gross_joules=round(statistics.fmean(r.gross_joules for r in ordered), 2),
+        mean_incremental_joules=round(statistics.fmean(r.incremental_joules for r in ordered), 2),
+        mean_tokens_per_sec=round(statistics.fmean(tps_vals), 3),
+        tokens_per_sec_range=_min_max_range(tps_vals),
         mean_e_success_inc=round(statistics.fmean(inc_es), 3) if inc_es else None,
         mean_e_success_gross=round(statistics.fmean(gross_es), 3) if gross_es else None,
-        e_success_gross_ci95=_bootstrap_ci95(gross_es),
-        e_success_inc_ci95=_bootstrap_ci95(inc_es),
-        mean_padding_waste_ratio=round(statistics.fmean(r.padding_waste_ratio for r in records), 4),
-        peak_mem_mb=round(max(r.peak_mem_mb for r in records), 1),
+        e_success_gross_range=_min_max_range(gross_es),
+        e_success_inc_range=_min_max_range(inc_es),
+        mean_padding_waste_ratio=round(statistics.fmean(r.padding_waste_ratio for r in ordered), 4),
+        peak_mem_mb=round(max(r.peak_mem_mb for r in ordered), 1),
     )
 
 
@@ -268,6 +277,16 @@ def decompose_v03_ablation(records: list[AblationCellRecord]) -> dict[str, objec
                 and bf.mean_e_success_gross > 0
                 else None
             )
+            raw_gross_ratio = (
+                round(q.mean_gross_joules / bf.mean_gross_joules, 4)
+                if bf.mean_gross_joules > 0
+                else None
+            )
+            wall_time_speedup = (
+                round(bf.mean_duration_sec / q.mean_duration_sec, 4)
+                if q.mean_duration_sec > 0
+                else None
+            )
             speedup = (
                 round(q.mean_tokens_per_sec / bf.mean_tokens_per_sec, 4)
                 if bf.mean_tokens_per_sec > 0
@@ -286,8 +305,10 @@ def decompose_v03_ablation(records: list[AblationCellRecord]) -> dict[str, objec
                     "candidate_model_id": q.model_id,
                     "active_quant_kernel": q.active_quant_kernel,
                     "n_repeats": min(bf.n_repeats, q.n_repeats),
-                    "ci_available": bf.ci_available and q.ci_available,
+                    "range_available": bf.range_available and q.range_available,
                     "throughput_speedup_ratio": speedup,
+                    "wall_time_speedup_ratio": wall_time_speedup,
+                    "raw_gross_energy_ratio": raw_gross_ratio,
                     "r_e_incremental": r_inc,
                     "r_e_gross": r_gross,
                     "idle_gap_pp": idle_gap_pp,
@@ -297,9 +318,13 @@ def decompose_v03_ablation(records: list[AblationCellRecord]) -> dict[str, objec
                     "m_star_gross": (
                         compute_breakeven_multiplier(r_gross) if r_gross and r_gross > 0 else None
                     ),
-                    "accuracy_bf16": bf.accuracy,
-                    "accuracy_candidate": q.accuracy,
-                    "accuracy_delta_pp": round((q.accuracy - bf.accuracy) * 100.0, 2),
+                    "accuracy_bf16_label": bf.accuracy_label,
+                    "accuracy_candidate_label": q.accuracy_label,
+                    "accuracy_bf16": bf.accuracy_single_sample,
+                    "accuracy_candidate": q.accuracy_single_sample,
+                    "accuracy_delta_pp": round(
+                        (q.accuracy_single_sample - bf.accuracy_single_sample) * 100.0, 2
+                    ),
                     "beats_bf16_gross": (r_gross < 1.0) if r_gross is not None else None,
                 }
             )
@@ -356,7 +381,6 @@ def decompose_v03_ablation(records: list[AblationCellRecord]) -> dict[str, objec
         "scheduling_effect_c16_gross_energy_ratio": sched_e_ratio_16,
         "scheduling_effect_c16_speedup": sched_tps_ratio_16,
         "hf_b16_padding_waste_ratio": hf_16.mean_padding_waste_ratio if hf_16 else None,
-        "vllm_c16_padding_waste_ratio": vllm_16.mean_padding_waste_ratio if vllm_16 else None,
     }
 
     return {
