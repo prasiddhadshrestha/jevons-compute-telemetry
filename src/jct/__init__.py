@@ -44,8 +44,17 @@ from jct.telemetry import (
     evaluate_stability,
     integrate_joules,
 )
+from jct.v03_ablation import (
+    AblationCellRecord,
+    AggregatedCell,
+    decompose_v03_ablation,
+    generate_v03_schedule,
+    load_v03_ablation_manifest,
+)
 
 __all__ = [
+    "AblationCellRecord",
+    "AggregatedCell",
     "BatchBlockRecord",
     "BatchConditionSummary",
     "BatchPairComparison",
@@ -66,6 +75,7 @@ __all__ = [
     "compute_critical_elasticity",
     "compute_incremental_joules",
     "compute_padding_waste_ratio",
+    "decompose_v03_ablation",
     "estimate_batched_decode_roofline",
     "estimate_decode_roofline_tps",
     "evaluate_rebound_point",
@@ -73,8 +83,10 @@ __all__ = [
     "extract_strict_answer",
     "generate_counterbalanced_schedule",
     "generate_rebound_surface",
+    "generate_v03_schedule",
     "integrate_joules",
     "load_batch_sweep_manifest",
+    "load_v03_ablation_manifest",
     "summarize_batch_sweep",
     "summarize_phase1_economics",
     "summarize_pilot_blocks",
