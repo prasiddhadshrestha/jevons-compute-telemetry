@@ -176,7 +176,7 @@ units = total_hours × 1.3 × (rate shown in Colab's resources panel for this GP
 | Knee b* and % energy saved vs uncapped | same | Audit knee line matches |
 | Above-idle numbers | block rows (gross_j, idle_clear_w, duration_s) | Recompute; never compare above-idle across versions or GPUs |
 | Joules per token rises with position (P2) | Block P rows: J per length L, repeats | ΔE ÷ (16 × ΔL) per band from raw rows; [min, max] over 3 repeats |
-| AWQ advantage shrinks with length (P3) | Block P rows, both precisions | Measured AWQ/BF16 ratio per L next to the SPEC.md prediction (0.42 at 512, 0.70 at 4k, 0.88 at 16k); claim direction and "within ±0.10", nothing more |
+| AWQ advantage shrinks with length (P3) | Block P rows, both precisions | Measured AWQ/BF16 ratio per L next to the SPEC.md prediction (0.42 at 512, 0.70 at 4k, 0.80 at 8k); claim direction and "within ±0.10", nothing more |
 | AWQ thinks longer or shorter than BF16 (P4) | per-request thinking tokens, uncapped, both precisions | Paired per-question difference, median and mean |
 | Budget enforced | per-request thinking tokens + forced-end flag | Rerun pilot check 1 on the full run |
 | Power wasn't at the cap / was at the cap | power traces + enforced power limit | Mean W vs limit per block |

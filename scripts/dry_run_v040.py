@@ -16,6 +16,7 @@ from jct.v04_thinking import (
     counter_delta_joules,
     export_audit_csvs,
     make_config_hash,
+    prune_orphan_requests,
 )
 
 
@@ -121,30 +122,42 @@ def main() -> None:
 
                 # Simulate resume skip: check existing completed keys before writing
                 done = check_resume_completed_keys(blocks_path)
-                key = ("math500", "bf16", seed, budget, cfg_hash)
+                key = ("math500", "bf16", seed, budget, 16, cfg_hash)
                 assert key not in done
-                with blocks_path.open("a", encoding="utf-8") as f:
-                    f.write(json.dumps(blk_row) + "\n")
                 with reqs_path.open("a", encoding="utf-8") as f:
                     for rr in req_rows:
                         f.write(json.dumps(rr) + "\n")
+                with blocks_path.open("a", encoding="utf-8") as f:
+                    f.write(json.dumps(blk_row) + "\n")
                 all_blocks.append(blk_row)
                 all_reqs.extend(req_rows)
+
+        # MF5: inject an orphan request row (simulating crash before block row commit) & prune
+        orphan = dict(all_reqs[0], budget="uncapped", seed=99)
+        with reqs_path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(orphan) + "\n")
+        assert prune_orphan_requests(blocks_path, reqs_path) == 1
 
         # Verify resume recognizes all 21 blocks as done
         assert len(check_resume_completed_keys(blocks_path)) == 21
 
-        # Compute summary via v04_thinking
+        # Compute summary via v04_thinking (MF6 concurrency-filtered)
         summary = compute_marginals_and_knee(
-            all_reqs, all_blocks, dataset="math500", precision="bf16", draws=2000, rng_seed=0
+            all_reqs,
+            all_blocks,
+            dataset="math500",
+            precision="bf16",
+            concurrency=16,
+            draws=2000,
+            rng_seed=0,
         )
         last_step = summary["marginals_gross"][-1]
         assert last_step["status"] == "no_detectable_accuracy_gain", last_step
         print(f"[DRY RUN] Last step verdict: {last_step['step']} -> {last_step['status']}")
         print(f"[DRY RUN] Knee: {summary['knee']}")
 
-        # Export flat CSVs and run independent scripts/audit_recompute_v040.py
-        req_csv, blk_csv = export_audit_csvs(all_reqs, all_blocks, run_dir)
+        # Export flat CSVs (MF6 concurrency-filtered) and run independent audit_recompute_v040.py
+        req_csv, blk_csv = export_audit_csvs(all_reqs, all_blocks, run_dir, concurrency=16)
         audit_script = Path(__file__).resolve().parent / "audit_recompute_v040.py"
         proc = subprocess.run(
             [

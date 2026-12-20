@@ -112,7 +112,7 @@ class ThinkingBlockRecord:
     pstates_observed: tuple[int, ...]
     peak_mem_mb: float
     preemptions: int
-    drain_tail_sec: float
+    drain_tail_sec: float | None
     total_gen_tokens: int
     total_prompt_tokens: int
     correct_count: int
@@ -120,6 +120,11 @@ class ThinkingBlockRecord:
     forced_end_count: int
     truncated_in_thinking_count: int
     length_finish_count: int
+    pre_load_vram_mb: float | None = None
+    completions_gz_relpath: str | None = None
+    completions_sha256: str | None = None
+    power_trace_gz_relpath: str | None = None
+    power_trace_sha256: str | None = None
     is_repeat: bool = False
 
     @property
@@ -160,6 +165,9 @@ class PositionProbeRecord:
     gpu_name: str
     enforced_power_limit_w: float
     session_id: str
+    pre_load_vram_mb: float | None = None
+    power_trace_gz_relpath: str | None = None
+    power_trace_sha256: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -442,9 +450,41 @@ def reproject_colab_units(
     }
 
 
-def check_resume_completed_keys(blocks_jsonl: Path) -> set[tuple[str, str, int, str, str]]:
-    """Return set of (dataset, precision, seed, budget, config_hash) already completed on disk."""
-    done: set[tuple[str, str, int, str, str]] = set()
+def check_no_double_think_end(
+    raw_texts: list[tuple[str, str]],
+    forced_phrase: str = REASONING_END_STR,
+) -> list[dict[str, Any]]:
+    """MF1 pilot check: every output has at most one </think> and no forced phrase after it."""
+    marker = "</think>"
+    phrase_body = forced_phrase.replace(marker, "")
+    violations: list[dict[str, Any]] = []
+    for task_id, text in raw_texts:
+        count = text.count(marker)
+        if count > 1:
+            violations.append({"task_id": task_id, "reason": "multiple_think_end", "count": count})
+            continue
+        if count == 1 and phrase_body:
+            after = text.split(marker, 1)[1]
+            if phrase_body in after:
+                violations.append({"task_id": task_id, "reason": "forced_phrase_after_think_end"})
+    return violations
+
+
+def compute_drain_tail_sec(last_token_timestamps: list[float], concurrency: int) -> float | None:
+    """MF2 drain tail: max(last_token_ts) - sorted(last_token_ts)[N - c]."""
+    valid = [float(t) for t in last_token_timestamps if t is not None]
+    if not valid or len(valid) < 2:
+        return None
+    ordered = sorted(valid)
+    idx = max(0, len(ordered) - concurrency)
+    return round(max(0.0, ordered[-1] - ordered[idx]), 4)
+
+
+def check_resume_completed_keys(
+    blocks_jsonl: Path,
+) -> set[tuple[str, str, int, str, int, str]]:
+    """Return completed (dataset, precision, seed, budget, concurrency, config_hash) keys."""
+    done: set[tuple[str, str, int, str, int, str]] = set()
     if not blocks_jsonl.exists():
         return done
     for line in blocks_jsonl.read_text(encoding="utf-8").splitlines():
@@ -457,10 +497,56 @@ def check_resume_completed_keys(blocks_jsonl: Path) -> set[tuple[str, str, int, 
                 str(rec["precision"]),
                 int(rec["seed"]),
                 str(rec["budget"]),
+                int(rec.get("concurrency", CONCURRENCY_DEFAULT)),
                 str(rec["config_hash"]),
             )
         )
     return done
+
+
+def prune_orphan_requests(blocks_jsonl: Path, requests_jsonl: Path) -> int:
+    """MF5: drop request rows with no matching completed block row (atomic temp + replace)."""
+    if not requests_jsonl.exists():
+        return 0
+    valid_keys: set[tuple[str, str, int, str, int]] = set()
+    if blocks_jsonl.exists():
+        for line in blocks_jsonl.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            if rec.get("is_repeat", False):
+                continue
+            valid_keys.add(
+                (
+                    str(rec["dataset"]),
+                    str(rec["precision"]),
+                    int(rec["seed"]),
+                    str(rec["budget"]),
+                    int(rec.get("concurrency", CONCURRENCY_DEFAULT)),
+                )
+            )
+    kept: list[str] = []
+    dropped = 0
+    for line in requests_jsonl.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        key = (
+            str(rec["dataset"]),
+            str(rec["precision"]),
+            int(rec["seed"]),
+            str(rec["budget"]),
+            int(rec.get("concurrency", CONCURRENCY_DEFAULT)),
+        )
+        if key in valid_keys:
+            kept.append(line)
+        else:
+            dropped += 1
+    if dropped > 0:
+        tmp_path = requests_jsonl.with_suffix(".jsonl.tmp")
+        tmp_path.write_text("\n".join(kept) + ("\n" if kept else ""), encoding="utf-8")
+        tmp_path.replace(requests_jsonl)
+    return dropped
 
 
 # ---------------------------------------------------------------------------
@@ -472,6 +558,7 @@ def compute_marginals_and_knee(
     *,
     dataset: str,
     precision: str,
+    concurrency: int | None = None,
     draws: int = BOOTSTRAP_DRAWS,
     rng_seed: int = 0,
     include_prompt_tokens: bool = False,
@@ -479,6 +566,7 @@ def compute_marginals_and_knee(
     """Compute locked v0.4.0 marginal energy-per-extra-correct and knee b*.
 
     Matches SPEC.md Section 5 and scripts/audit_recompute_v040.py identically.
+    Filters strictly by concurrency when provided (MF6) so C1 (c=1) and c=8 never collide.
     """
     blk_map: dict[tuple[int, str], dict[str, Any]] = {}
     for blk_item in blocks:
@@ -488,19 +576,29 @@ def compute_marginals_and_knee(
             or blk_item.get("is_repeat", False)
         ):
             continue
+        if (
+            concurrency is not None
+            and int(blk_item.get("concurrency", CONCURRENCY_DEFAULT)) != concurrency
+        ):
+            continue
         key = (int(blk_item["seed"]), str(blk_item["budget"]))
         if key in blk_map:
-            raise ValueError(f"Duplicate block {dataset}/{precision}/{key}")
+            raise ValueError(f"Duplicate block {dataset}/{precision}/c={concurrency}/{key}")
         blk_map[key] = blk_item
 
     req_map: dict[tuple[int, str], dict[str, tuple[int, int]]] = defaultdict(dict)
     for r in requests:
         if r["dataset"] != dataset or r["precision"] != precision:
             continue
+        if (
+            concurrency is not None
+            and int(r.get("concurrency", CONCURRENCY_DEFAULT)) != concurrency
+        ):
+            continue
         key = (int(r["seed"]), str(r["budget"]))
         tid = str(r["task_id"])
         if tid in req_map[key]:
-            raise ValueError(f"Duplicate request {dataset}/{precision}/{key}/{tid}")
+            raise ValueError(f"Duplicate request {dataset}/{precision}/c={concurrency}/{key}/{tid}")
         tok = int(r["gen_tokens"]) + (
             int(r.get("prompt_tokens", 0)) if include_prompt_tokens else 0
         )
@@ -651,8 +749,10 @@ def export_audit_csvs(
     requests: list[dict[str, Any]],
     blocks: list[dict[str, Any]],
     out_dir: Path,
+    *,
+    concurrency: int | None = None,
 ) -> tuple[Path, Path]:
-    """Write flat requests.csv and blocks.csv for scripts/audit_recompute_v040.py."""
+    """Write flat requests.csv and blocks.csv for scripts/audit_recompute_v040.py (MF6-safe)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     req_path = out_dir / "requests.csv"
     blk_path = out_dir / "blocks.csv"
@@ -671,6 +771,11 @@ def export_audit_csvs(
         )
         w.writeheader()
         for r in requests:
+            if (
+                concurrency is not None
+                and int(r.get("concurrency", CONCURRENCY_DEFAULT)) != concurrency
+            ):
+                continue
             w.writerow(
                 {
                     "dataset": r["dataset"],
@@ -698,6 +803,11 @@ def export_audit_csvs(
         w.writeheader()
         for b in blocks:
             if b.get("is_repeat", False):
+                continue
+            if (
+                concurrency is not None
+                and int(b.get("concurrency", CONCURRENCY_DEFAULT)) != concurrency
+            ):
                 continue
             w.writerow(
                 {

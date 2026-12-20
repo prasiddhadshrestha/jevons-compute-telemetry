@@ -13,15 +13,19 @@ from jct.v04_thinking import (
     REASONING_END_STR,
     VLLM_PIN,
     ThinkingRequestRecord,
+    check_no_double_think_end,
     check_pilot_budget_enforced,
+    compute_drain_tail_sec,
     compute_incremental_energy_j,
     compute_marginals_and_knee,
     compute_p3_prediction,
     count_thinking_tokens,
     counter_delta_joules,
     derive_request_seed,
+    export_audit_csvs,
     generate_block_order,
     grade_after_think,
+    prune_orphan_requests,
     reproject_colab_units,
     sampling_max_tokens,
     verify_output_v030,
@@ -199,3 +203,119 @@ def test_reproject_colab_units_formula() -> None:
     )
     assert out["projected_units"] > 0
     assert out["go"] is True
+
+
+def test_mf1_no_double_think_end_and_forced_phrase() -> None:
+    phrase = "I have to give the solution based on the thinking directly now.</think>"
+    clean = [("t0", f"<think>abc {phrase}\\boxed{{1}}")]
+    assert check_no_double_think_end(clean, phrase) == []
+    double_end = [("t1", f"<think>abc</think>xyz {phrase}\\boxed{{1}}")]
+    assert len(check_no_double_think_end(double_end, phrase)) == 1
+    phrase_after = [
+        ("t2", "<think>abc</think>I have to give the solution based on the thinking directly now.")
+    ]
+    assert len(check_no_double_think_end(phrase_after, phrase)) == 1
+
+
+def test_mf2_drain_tail_sec() -> None:
+    assert compute_drain_tail_sec([10.0], 16) is None
+    ts = [float(i) for i in range(20)]  # 0..19
+    assert compute_drain_tail_sec(ts, 4) == 3.0  # 19 - 16
+
+
+def test_mf5_prune_orphan_requests(tmp_path) -> None:
+    import json
+
+    blocks_p = tmp_path / "blocks.jsonl"
+    reqs_p = tmp_path / "requests.jsonl"
+    blocks_p.write_text(
+        json.dumps(
+            {
+                "dataset": "gsm8k",
+                "precision": "bf16",
+                "seed": 0,
+                "budget": "off",
+                "concurrency": 16,
+                "is_repeat": False,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    kept = {
+        "dataset": "gsm8k",
+        "precision": "bf16",
+        "seed": 0,
+        "budget": "off",
+        "concurrency": 16,
+        "task_id": "q0",
+    }
+    orphan = {
+        "dataset": "gsm8k",
+        "precision": "bf16",
+        "seed": 0,
+        "budget": "256",
+        "concurrency": 16,
+        "task_id": "q0",
+    }
+    reqs_p.write_text(json.dumps(kept) + "\n" + json.dumps(orphan) + "\n", encoding="utf-8")
+    assert prune_orphan_requests(blocks_p, reqs_p) == 1
+    remaining = [json.loads(line) for line in reqs_p.read_text(encoding="utf-8").splitlines()]
+    assert len(remaining) == 1
+    assert remaining[0]["budget"] == "off"
+
+
+def test_mf6_concurrency_isolation_in_export_and_analysis(tmp_path) -> None:
+    blocks = [
+        {
+            "dataset": "gsm8k",
+            "precision": "bf16",
+            "seed": 0,
+            "budget": "off",
+            "concurrency": 16,
+            "counter_joules": 100.0,
+            "idle_clear_w": 50.0,
+            "duration_sec": 1.0,
+            "is_repeat": False,
+        },
+        {
+            "dataset": "gsm8k",
+            "precision": "bf16",
+            "seed": 0,
+            "budget": "off",
+            "concurrency": 1,
+            "counter_joules": 300.0,
+            "idle_clear_w": 50.0,
+            "duration_sec": 3.0,
+            "is_repeat": False,
+        },
+    ]
+    reqs = [
+        {
+            "dataset": "gsm8k",
+            "precision": "bf16",
+            "seed": 0,
+            "budget": "off",
+            "concurrency": 16,
+            "task_id": "q0",
+            "correct": True,
+            "gen_tokens": 50,
+        },
+        {
+            "dataset": "gsm8k",
+            "precision": "bf16",
+            "seed": 0,
+            "budget": "off",
+            "concurrency": 1,
+            "task_id": "q0",
+            "correct": True,
+            "gen_tokens": 50,
+        },
+    ]
+    req_csv, blk_csv = export_audit_csvs(reqs, blocks, tmp_path, concurrency=16)
+    assert len(req_csv.read_text(encoding="utf-8").splitlines()) == 2  # header + 1 row
+    assert len(blk_csv.read_text(encoding="utf-8").splitlines()) == 2
+    res = compute_marginals_and_knee(
+        reqs, blocks, dataset="gsm8k", precision="bf16", concurrency=16, draws=100
+    )
+    assert res["n_questions"] == 1
