@@ -38,6 +38,7 @@ def build_pilot_summary(run_dir: Path) -> dict[str, Any]:
         int(b.get("total_prompt_tokens", 0)) for b in blocks if not b.get("is_repeat")
     )
     total_preemptions = sum(int(b.get("preemptions", 0)) for b in blocks)
+    unstable_idle_blocks = sum(1 for b in blocks if not bool(b.get("idle_stable", False)))
     drain_shares = {}
     for b in blocks:
         if b.get("drain_tail_sec") is not None and float(b.get("duration_sec", 0)) > 0:
@@ -49,6 +50,8 @@ def build_pilot_summary(run_dir: Path) -> dict[str, Any]:
         "forced_end_rate_by_budget": forced_rates,
         "prompt_token_share": round(total_prompt / max(total_gen + total_prompt, 1), 4),
         "total_preemptions": total_preemptions,
+        "unstable_idle_blocks": unstable_idle_blocks,
+        "check_6_idle_stable": "PASS" if unstable_idle_blocks == 0 else "FAIL",
         "drain_tail_share_by_block": drain_shares,
         "n_blocks": len(blocks),
         "n_requests": len(reqs),
