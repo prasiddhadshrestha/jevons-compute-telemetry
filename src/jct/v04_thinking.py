@@ -240,25 +240,37 @@ def count_thinking_tokens(
     start_token_id: int,
     end_token_id: int,
     forced_phrase_ids: list[int] | None = None,
+    prompt_token_ids: list[int] | None = None,
 ) -> tuple[int, int, bool]:
     """Count (thinking_tokens, answer_tokens, forced_end) by token IDs (not decoded strings).
 
     - Counting starts immediately after <think> and ends at </think> (inclusive of the forced
       phrase tokens if present, exclusive of the <think> and </think> delimiter tokens themselves).
+    - If <think> was placed inside prompt_token_ids by the chat template, counting starts at
+      token index 0 of token_ids (the completion stream).
     - If </think> is missing, all tokens after <think> count as thinking tokens and
       answer_tokens = 0.
-    - If <think> is missing, thinking_tokens = 0 and all tokens are answer_tokens.
+    - If <think> is missing from both completion and prompt tail, thinking_tokens = 0 and all
+      tokens are answer_tokens.
     """
-    if start_token_id not in token_ids:
+    if start_token_id in token_ids:
+        s_idx = token_ids.index(start_token_id)
+        think_start = s_idx + 1
+    elif prompt_token_ids is not None and start_token_id in prompt_token_ids:
+        # Chat template opened <think> inside the prompt without closing it in the prompt.
+        last_p_start = len(prompt_token_ids) - 1 - prompt_token_ids[::-1].index(start_token_id)
+        if end_token_id in prompt_token_ids[last_p_start + 1 :]:
+            return 0, len(token_ids), False
+        think_start = 0
+    else:
         return 0, len(token_ids), False
 
-    s_idx = token_ids.index(start_token_id)
     try:
-        e_idx = token_ids.index(end_token_id, s_idx + 1)
+        e_idx = token_ids.index(end_token_id, think_start)
     except ValueError:
-        return len(token_ids) - (s_idx + 1), 0, False
+        return len(token_ids) - think_start, 0, False
 
-    thinking_ids = token_ids[s_idx + 1 : e_idx]
+    thinking_ids = token_ids[think_start:e_idx]
     answer_ids = token_ids[e_idx + 1 :]
     forced = False
     if forced_phrase_ids:
@@ -271,7 +283,7 @@ def count_thinking_tokens(
         )
         if phrase and len(thinking_ids) >= len(phrase) and thinking_ids[-len(phrase) :] == phrase:
             forced = True
-        elif phrase and _find_subsequence(token_ids, phrase, start=s_idx + 1) != -1:
+        elif phrase and _find_subsequence(thinking_ids, phrase, start=0) != -1:
             forced = True
     return len(thinking_ids), len(answer_ids), forced
 
@@ -417,7 +429,7 @@ def reproject_colab_units(
     n_seeds: int = 3,
     n_engine_instances: int = 12,
     block_p_hours: float = 0.85,
-    units_per_hour: float = 5.40,
+    units_per_hour: float = 9.0,
     safety_factor: float = 1.3,
 ) -> dict[str, Any]:
     """Pilot Check 8 re-projection formula from REVIEW-PACK.md Part 2."""

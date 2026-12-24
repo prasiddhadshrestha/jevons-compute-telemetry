@@ -91,6 +91,19 @@ def test_count_thinking_tokens_by_id_and_forced_flag() -> None:
     seq_off = [50, 51, 52]
     assert count_thinking_tokens(seq_off, think_id, end_id, forced) == (0, 3, False)
 
+    # Prompt-embedded <think> (chat template opens <think> at end of prompt)
+    prompt_with_think = [1, 2, 3, think_id]
+    comp_after_prompt_think = [10, 11, 12, 201, 202, 203, end_id, 50, 51]
+    assert count_thinking_tokens(
+        comp_after_prompt_think, think_id, end_id, forced, prompt_token_ids=prompt_with_think
+    ) == (6, 2, True)
+
+    # Prompt has an already-closed empty <think></think> block (thinking off)
+    prompt_empty_think = [1, 2, think_id, end_id]
+    assert count_thinking_tokens(
+        [50, 51, 52], think_id, end_id, forced, prompt_token_ids=prompt_empty_think
+    ) == (0, 3, False)
+
 
 def test_grade_after_think_ignores_boxed_inside_thinking_and_handles_truncation() -> None:
     # Wrong answer after </think> even though gold is boxed inside <think>
