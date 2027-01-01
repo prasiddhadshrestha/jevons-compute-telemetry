@@ -32,11 +32,31 @@
 3. **Short-block warm-up noise:** At `L=512` (`4.6-6.5 s`), repeat spread was `10.2%-23.6%` due to first-block warm-up. At `L=4096-8192`, repeat spread tightened to `0.81%-3.57%`.
 4. **Sample size:** Ranges are `[min, max]` over `n=3` repeats (not 95% confidence intervals). The `8192->16384` bonus row is `n=1`.
 5. **Minor raw-log label note:** In `reports/kv_crossover_a100/units_spent.json`, the `16384`-token bonus run carries the string label `awq_kv_fp8_32k_bonus` from the notebook edit; the recorded length in `kv_crossover_rows.jsonl` and `kv_crossover_summary.json` is correctly `16384`.
-6. **Accuracy not measured here:** This probe isolates decode energy per token vs. context length. FP8 KV cache accuracy impact was not tested in this run.
+6. **Accuracy follow-up completed (`reports/kv_fp8_accuracy_a100/`):** See Section 5 below.
 
-## 4. Reproduce Locally
+## 5. Paired `MATH-500` Accuracy & Energy Follow-Up (Option A)
+
+![MATH-500 Paired FP8 KV Accuracy and Energy per Correct Answer](assets/kv_fp8_accuracy_a100.png)
+
+To verify whether `awq_kv_fp8` degrades math accuracy, all three arms were run on `HuggingFaceH4/MATH-500` (`n=500`, paired deterministic seeds via `derive_request_seed(0, task_id)`, `enable_thinking=True`, `T=0.6`, `top_p=0.95`, `top_k=20`, `c=16`, `max_tokens=8192`, `max_model_len=9216`, `0` preemptions, `3/3` idle stable, `13.0` Colab units total). Counter-vs-10 Hz trace gaps were `+0.013%` (`bf16_kv_bf16`), `-0.001%` (`awq_kv_bf16`), and `+0.026%` (`awq_kv_fp8`); all 6 SHA-256 hashes verified.
+
+| Arm | Accuracy | Non-Trunc Acc | Trunc (`in_thinking`) | Mean Tok | Tok/s | `J/tok` | `J/correct` | vs. `bf16_kv_bf16` |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `bf16_kv_bf16` | `422/500 (84.4%)` | `420/422 (99.53%)` | `78` (`65`) | `4,280.3` | `1,127.66` | `0.24531` | `1,244.08` | baseline |
+| `awq_kv_bf16` | `424/500 (84.8%)` | `422/425 (99.29%)` | `75` (`62`) | `4,176.5` | `1,514.68` | `0.18194` | `896.08` | `-28.0%` J/correct (`1.34x`) |
+| `awq_kv_fp8` | `424/500 (84.8%)` | `423/427 (99.06%)` | `73` (`62`) | `4,255.5` | `1,873.00` | `0.14129` | `709.03` | **`-43.0%` J/correct (`1.66x`)** |
+
+- **Paired exact McNemar tests:**
+  - `awq_kv_bf16 - bf16_kv_bf16`: `+0.40 pp` (`18` wins, `16` losses, `p = 0.8642`).
+  - `awq_kv_fp8 - awq_kv_bf16`: **`+0.00 pp`** (`14` wins, `14` losses, `p = 1.0000`) — isolates FP8 KV at identical 4-bit weights; cut `J/correct` by **`-20.9%`** (`896.08 -> 709.03 J`) and raised throughput **`1.24x`**.
+  - `awq_kv_fp8 - bf16_kv_bf16`: `+0.40 pp` (`18` wins, `16` losses, `p = 0.8642`).
+- **Caveats:** Single sampling seed (`RUN_SEED=0`, `n=500`) detects no accuracy drop within this setup, but cannot rule out small sub-1-2 pp effects. Over 80% of all misses across all three arms were `truncated_in_thinking` at `max_tokens=8192` (`65 / 62 / 62`); uncensored `16k`-token runs were not tested for BF16 KV on 40 GB.
+
+## 6. Reproduce Locally
 ```bash
 uv run python scripts/reproduce_kv_crossover.py
 uv run --with matplotlib --with numpy python scripts/generate_kv_crossover_plots.py
+uv run python scripts/reproduce_kv_fp8_accuracy.py
+uv run --with matplotlib --with numpy python scripts/generate_kv_fp8_accuracy_plots.py
 ```
 Raw artifacts live in `reports/kv_crossover_a100/` (`gpu_lock.json`, `kv_crossover_rows.jsonl`, `kv_crossover_summary.json`, `manifest_meta.json`, `units_spent.json`, and 46 `.jsonl.gz` 10 Hz power traces).

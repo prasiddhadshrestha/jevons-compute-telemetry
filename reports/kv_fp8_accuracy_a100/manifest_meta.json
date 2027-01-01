@@ -1,0 +1,28 @@
+{
+  "schema_version": "kv_fp8_accuracy_v1",
+  "gpu_name": "NVIDIA A100-SXM4-40GB",
+  "power_limit_w": 400.0,
+  "driver": "580.82.07",
+  "vllm": "0.35.0",
+  "torch": "2.14.0",
+  "transformers": "5.24.1",
+  "math_verify": "0.9.0",
+  "dataset": "HuggingFaceH4/MATH-500",
+  "dataset_sha": "c01ce5395f5caf85c23ec29ee1aa5abd09937c62373f85107ac048d078e59c80",
+  "n_items": 500,
+  "concurrency": 16,
+  "max_tokens": 8192,
+  "max_model_len": 9216,
+  "sampling": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0
+  },
+  "run_seed": 0,
+  "model_shas": {
+    "bf16_kv_bf16": "1cfa9a7208912126459214e8b04321603b3df60c",
+    "awq_kv_bf16": "74d4bd2bd4bff9cafc9345221320bffb08b406a3",
+    "awq_kv_fp8": "74d4bd2bd4bff9cafc9345221320bffb08b406a3"
+  }
+}

@@ -31,8 +31,12 @@ Measured on one `NVIDIA A100-SXM4-40GB` (`400.0 W` board limit, `vLLM 0.35.0`, `
 - **Long-context tax & AWQ decay:** BF16 marginal energy/token rose **2.38x** from `512->1024` to `4096->8192`, while `AWQ/BF16` rose from `0.601` to `0.837` (a shrinking ~40% to ~16% saving under BF16 KV).
 - **FP8 KV flattened the curve:** `AWQ+FP8/BF16` stayed flat at **`0.541-0.602`** (`-40.3%` vs. BF16, `-28.7%` vs. AWQ-BF16 at `4096->8192`).
 - **Bonus `8192->16384` (`n=1`):** `awq_kv_fp8` ran at **`0.37096 J/tok`** (`240.98 s`, `1,087.83 tok/s`, `0` preemptions), matching BF16 at half the context length (`4096->8192`: `0.37215 J/tok`) on a 40 GB card where both BF16-KV arms OOM at `16k`.
-- **Caveats:** Ranges are `[min, max]` over `n=3` (no 95% CIs); `L=512` has `10.2%-23.6%` warm-up spread (`0.81%-3.57%` at `4k-8k`); measured ratios sit `+0.07` to `+0.24` above the naive `W/c + L*k` bandwidth model; FP8 KV accuracy was not measured in this probe.
-- **Reproduce:** `uv run python scripts/reproduce_kv_crossover.py` (reads `reports/kv_crossover_a100/`).
+- **Paired `MATH-500` accuracy follow-up (`n=500`, `c=16`, `max_tokens=8192`, `13.0` units):** `awq_kv_fp8` scored **`424/500 (84.8%)`**, matching `awq_kv_bf16` (`424/500`, **`+0.00 pp`**, `14` wins / `14` losses, exact McNemar `p = 1.0000`) and `bf16_kv_bf16` (`422/500 (84.4%)`, `+0.40 pp`, `p = 0.8642`), while cutting end-to-end GPU-board energy per correct answer by **`-43.0%` vs. BF16** (`709.03` vs. `1,244.08 J`, `1.66x` faster) and **`-20.9%` vs. AWQ-BF16** (`896.08 J`, `1.24x` faster). Non-truncated accuracy was `99.06%-99.53%`; most misses were `truncated_in_thinking` at `8,192` tokens (`65 / 62 / 62`).
+
+![MATH-500 Paired FP8 KV Accuracy and Energy per Correct Answer](docs/assets/kv_fp8_accuracy_a100.png)
+
+- **Caveats:** Ranges in the probe table are `[min, max]` over `n=3` (no 95% CIs); `L=512` has `10.2%-23.6%` warm-up spread (`0.81%-3.57%` at `4k-8k`); measured ratios sit `+0.07` to `+0.24` above the naive `W/c + L*k` bandwidth model; `MATH-500` accuracy used single seed `0` (`n=500`), so small sub-1-2 pp effects cannot be ruled out.
+- **Reproduce:** `uv run python scripts/reproduce_kv_crossover.py` and `uv run python scripts/reproduce_kv_fp8_accuracy.py`.
 
 ---
 
