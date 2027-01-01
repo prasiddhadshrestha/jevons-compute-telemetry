@@ -14,6 +14,28 @@
 
 ---
 
+## A100-40GB KV-Cache & FP8 Crossover Study (New Telemetry)
+
+![A100 KV-Cache Energy Tax and FP8 Crossover](docs/assets/kv_crossover_a100.png)
+
+Measured on one `NVIDIA A100-SXM4-40GB` (`400.0 W` board limit, `vLLM 0.35.0`, `c=16`, `Qwen/Qwen3-4B` vs. `Qwen/Qwen3-4B-AWQ`, `46` rows, `0` preemptions, `0` unstable idle rows, `6.41` Colab units). Full metadata, caveats, and raw-trace notes live in [`docs/KV_CROSSOVER_A100.md`](docs/KV_CROSSOVER_A100.md).
+
+| Band | `bf16_kv_bf16` J/tok | `awq_kv_bf16` J/tok | `awq_kv_fp8` J/tok | `AWQ/BF16` (model) | `AWQ+FP8/BF16` (model) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `0->512` | `0.15809 [0.15268, 0.16884]` | `0.09890 [0.09145, 0.11343]` | `0.09518 [0.08742, 0.10985]` | `0.626` (`0.381`) | `0.602` (`0.345`) |
+| `512->1024` | `0.15662 [0.13167, 0.17065]` | `0.09417 [0.07088, 0.10602]` | `0.08478 [0.06201, 0.09639]` | `0.601` (`0.457`) | `0.541` (`0.364`) |
+| `1024->2048` | `0.19493 [0.19137, 0.19756]` | `0.13531 [0.13238, 0.13773]` | `0.11046 [0.10801, 0.11170]` | `0.694` (`0.541`) | `0.567` (`0.386`) |
+| `2048->4096` | `0.25324 [0.25056, 0.25542]` | `0.19129 [0.18820, 0.19406]` | `0.14859 [0.14671, 0.15023]` | `0.755` (`0.650`) | `0.587` (`0.413`) |
+| `4096->8192` | `0.37215 [0.37130, 0.37294]` | `0.31150 [0.31030, 0.31295]` | `0.22207 [0.22099, 0.22273]` | `0.837` (`0.763`) | `0.597` (`0.441`) |
+
+- **Long-context tax & AWQ decay:** BF16 marginal energy/token rose **2.38x** from `512->1024` to `4096->8192`, while `AWQ/BF16` rose from `0.601` to `0.837` (a shrinking ~40% to ~16% saving under BF16 KV).
+- **FP8 KV flattened the curve:** `AWQ+FP8/BF16` stayed flat at **`0.541-0.602`** (`-40.3%` vs. BF16, `-28.7%` vs. AWQ-BF16 at `4096->8192`).
+- **Bonus `8192->16384` (`n=1`):** `awq_kv_fp8` ran at **`0.37096 J/tok`** (`240.98 s`, `1,087.83 tok/s`, `0` preemptions), matching BF16 at half the context length (`4096->8192`: `0.37215 J/tok`) on a 40 GB card where both BF16-KV arms OOM at `16k`.
+- **Caveats:** Ranges are `[min, max]` over `n=3` (no 95% CIs); `L=512` has `10.2%-23.6%` warm-up spread (`0.81%-3.57%` at `4k-8k`); measured ratios sit `+0.07` to `+0.24` above the naive `W/c + L*k` bandwidth model; FP8 KV accuracy was not measured in this probe.
+- **Reproduce:** `uv run python scripts/reproduce_kv_crossover.py` (reads `reports/kv_crossover_a100/`).
+
+---
+
 ## v0.3.0 Results: AWQ-Marlin vs. BF16 in vLLM 0.35.0 & Engine Stack Comparison
 
 ![v0.3.0 AWQ-Marlin vs BF16 in vLLM on NVIDIA L4](docs/assets/v030_awq_marlin_vs_bf16.png)
