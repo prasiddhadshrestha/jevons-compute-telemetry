@@ -14,6 +14,18 @@
 
 ---
 
+## v0.4.0 Sweet Spot: Thinking-Budget Energy & Accuracy Curve (A100-40GB, New)
+
+![v0.4.0 Sweet Spot Pareto Frontier on MATH-500 and GSM8K-500](docs/assets/v040_sweetspot_a100.png)
+
+Measured on one `NVIDIA A100-SXM4-40GB` (`400.0 W`, `vLLM 0.35.0`, `c=16`, `Qwen3-4B`, `36` blocks, **`18,000` completions**, `0` preemptions, `0` unstable idle, `108/108` SHA-256 verified, counter-vs-trace gap `-0.223%` to `+0.392%`, `58.02` Colab units). Full tables, McNemar tests, and caveats live in [`docs/V040_SWEETSPOT_A100.md`](docs/V040_SWEETSPOT_A100.md).
+
+- **`MATH-500` forced-end dip:** Capping thinking at `512` tokens **hurt accuracy and burned ~44% more GPU-board energy** than turning thinking `off` (`bf16`: **`-5.20 pp`**, `p = 0.00219`, `92.7` vs. `64.5 kJ`; `awq`: **`-4.80 pp`**, `p = 0.01163`, `58.3` vs. `40.2 kJ`; `awq_kv_fp8`: `-2.80 pp`, `p = 0.156`).
+- **`GSM8K-500` early ceiling:** On `bf16`, `512` matched `uncapped` accuracy exactly (**`465/500 = 93.0%`**, `p = 1.00000`) at **`4.0x` less energy** (`62.3` vs. `249.9 kJ`).
+- **Uncensored `MATH-500` precision gap:** With `max_tokens=16384` (`uncapped`), `awq_kv_fp8` (`92.4%`) trails `bf16` (`95.4%`) by **`-3.00 pp`** (`p = 0.01067`) while cutting energy **`-41.0%`** (`426.9` vs. `723.0 kJ`), correcting the `8,192`-censored Option A tie.
+
+---
+
 ## A100-40GB KV-Cache & FP8 Crossover Study (New Telemetry)
 
 ![A100 KV-Cache Energy Tax and FP8 Crossover](docs/assets/kv_crossover_a100.png)
