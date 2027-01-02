@@ -1,0 +1,41 @@
+{
+  "total_units": 58.0156,
+  "entries": [
+    {
+      "session_id": "20270102T004944Z_fb4d74",
+      "label": "math500/bf16",
+      "sec": 4935.8,
+      "units": 13.1484
+    },
+    {
+      "session_id": "20270102T004944Z_fb4d74",
+      "label": "math500/awq",
+      "sec": 4748.0,
+      "units": 12.6481
+    },
+    {
+      "session_id": "20270102T004944Z_fb4d74",
+      "label": "math500/awq_kv_fp8",
+      "sec": 4045.5,
+      "units": 10.7766
+    },
+    {
+      "session_id": "20270102T004944Z_fb4d74",
+      "label": "gsm8k/bf16",
+      "sec": 3374.2,
+      "units": 8.9885
+    },
+    {
+      "session_id": "20270102T004944Z_fb4d74",
+      "label": "gsm8k/awq",
+      "sec": 2405.2,
+      "units": 6.4072
+    },
+    {
+      "session_id": "20270102T004944Z_fb4d74",
+      "label": "gsm8k/awq_kv_fp8",
+      "sec": 2269.9,
+      "units": 6.0468
+    }
+  ]
+}

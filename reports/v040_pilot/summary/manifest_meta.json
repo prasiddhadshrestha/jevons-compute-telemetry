@@ -1,0 +1,41 @@
+{
+  "mode": "pilot",
+  "session_id": "20270101T181841Z_3f5b56",
+  "gpu_name": "NVIDIA A100-SXM4-40GB",
+  "power_limit_w": 400.0,
+  "driver": "580.82.07",
+  "vllm_version": "0.35.0",
+  "torch_version": "2.14.0",
+  "transformers_version": "5.24.1",
+  "math_verify_version": "0.9.0",
+  "model_shas": {
+    "bf16": "1cfa9a7208912126459214e8b04321603b3df60c",
+    "awq": "74d4bd2bd4bff9cafc9345221320bffb08b406a3"
+  },
+  "dataset_shas": {
+    "gsm8k": "43879ba8803e67da73a6265b734a4bf1524c6c5636bb19b8dcaf407d3ffbf842",
+    "math500": "c01ce5395f5caf85c23ec29ee1aa5abd09937c62373f85107ac048d078e59c80"
+  },
+  "sampling": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0
+  },
+  "reasoning_parser": "qwen3",
+  "reasoning_start_str": "<think>",
+  "reasoning_end_str": "I have to give the solution based on the thinking directly now.</think>",
+  "n_phrase_tokens": 14,
+  "seeds": [
+    0
+  ],
+  "block_p_lengths": [
+    512,
+    1024,
+    2048,
+    4096,
+    8192
+  ],
+  "math500_concurrency": 16,
+  "run_block_c1": false
+}

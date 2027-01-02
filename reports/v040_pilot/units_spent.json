@@ -1,0 +1,41 @@
+{
+  "total_units": 8.6693,
+  "entries": [
+    {
+      "session_id": "20270101T181841Z_3f5b56",
+      "label": "gsm8k/bf16/s=0/c=16",
+      "sec": 863.5,
+      "units": 2.3003
+    },
+    {
+      "session_id": "20270101T181841Z_3f5b56",
+      "label": "gsm8k/awq/s=0/c=16",
+      "sec": 615.7,
+      "units": 1.6402
+    },
+    {
+      "session_id": "20270101T181841Z_3f5b56",
+      "label": "math500/bf16/s=0/c=16",
+      "sec": 844.6,
+      "units": 2.2498
+    },
+    {
+      "session_id": "20270101T181841Z_3f5b56",
+      "label": "math500/awq/s=0/c=16",
+      "sec": 438.2,
+      "units": 1.1673
+    },
+    {
+      "session_id": "20270101T181841Z_3f5b56",
+      "label": "BlockP/bf16",
+      "sec": 265.7,
+      "units": 0.7079
+    },
+    {
+      "session_id": "20270101T181841Z_3f5b56",
+      "label": "BlockP/awq",
+      "sec": 226.7,
+      "units": 0.6038
+    }
+  ]
+}

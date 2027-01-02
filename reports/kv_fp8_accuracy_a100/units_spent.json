@@ -1,0 +1,23 @@
+{
+  "total_units": 12.9994,
+  "entries": [
+    {
+      "session_id": "20270101T044025Z_9a1012",
+      "label": "bf16_kv_bf16",
+      "sec": 2101.9,
+      "units": 5.5991
+    },
+    {
+      "session_id": "20270101T044025Z_9a1012",
+      "label": "awq_kv_bf16",
+      "sec": 1480.5,
+      "units": 3.9439
+    },
+    {
+      "session_id": "20270101T044025Z_9a1012",
+      "label": "awq_kv_fp8",
+      "sec": 1297.5,
+      "units": 3.4564
+    }
+  ]
+}

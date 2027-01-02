@@ -1,0 +1,40 @@
+{
+  "schema_version": "v040_sweetspot_v1",
+  "gpu_name": "NVIDIA A100-SXM4-40GB",
+  "power_limit_w": 400.0,
+  "driver": "580.82.07",
+  "vllm": "0.35.0",
+  "torch": "2.14.0",
+  "transformers": "5.24.1",
+  "math_verify": "0.9.0",
+  "concurrency": 16,
+  "max_model_len": 17408,
+  "budgets": [
+    "off",
+    "512",
+    "1024",
+    "2048",
+    "4096",
+    "uncapped"
+  ],
+  "sampling": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0
+  },
+  "run_seed": 0,
+  "dataset_sizes": {
+    "math500": 500,
+    "gsm8k": 500
+  },
+  "dataset_shas": {
+    "math500": "c01ce5395f5caf85c23ec29ee1aa5abd09937c62373f85107ac048d078e59c80",
+    "gsm8k": "c52405e791a3cc580e0652f98fb0a1bf3bd23d43a164ce46af742a4cade166d1"
+  },
+  "model_shas": {
+    "bf16": "1cfa9a7208912126459214e8b04321603b3df60c",
+    "awq": "74d4bd2bd4bff9cafc9345221320bffb08b406a3",
+    "awq_kv_fp8": "74d4bd2bd4bff9cafc9345221320bffb08b406a3"
+  }
+}

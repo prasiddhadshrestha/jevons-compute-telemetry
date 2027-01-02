@@ -1,0 +1,29 @@
+{
+  "total_units": 6.4075,
+  "entries": [
+    {
+      "session_id": "20270101T034053Z_f14761",
+      "label": "bf16_kv_bf16",
+      "sec": 863.6,
+      "units": 2.3006
+    },
+    {
+      "session_id": "20270101T034053Z_f14761",
+      "label": "awq_kv_bf16",
+      "sec": 607.2,
+      "units": 1.6175
+    },
+    {
+      "session_id": "20270101T034053Z_f14761",
+      "label": "awq_kv_fp8",
+      "sec": 580.8,
+      "units": 1.5471
+    },
+    {
+      "session_id": "20270101T034053Z_f14761",
+      "label": "awq_kv_fp8_32k_bonus",
+      "sec": 353.7,
+      "units": 0.9423
+    }
+  ]
+}

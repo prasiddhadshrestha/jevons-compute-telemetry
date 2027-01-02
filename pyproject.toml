@@ -10,7 +10,9 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = []
+dependencies = [
+    "numpy>=1.26.0",
+]
 
 [project.optional-dependencies]
 gpu = [
@@ -40,7 +42,7 @@ python_version = "3.11"
 warn_unused_configs = true
 
 [[tool.mypy.overrides]]
-module = ["pynvml"]
+module = ["pynvml", "math_verify"]
 ignore_missing_imports = true
 
 [tool.setuptools.packages.find]
